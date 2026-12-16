@@ -35,7 +35,8 @@ jobs:
             -DPANOBEAUTY_WARNINGS_AS_ERRORS=ON \
             -DPANOBEAUTY_BUILD_TESTS=ON \
             -DPANOBEAUTY_BUILD_CLI=ON \
-            -DPANOBEAUTY_BUILD_EXAMPLES=ON
+            -DPANOBEAUTY_BUILD_EXAMPLES=ON \
+            -DPANOBEAUTY_BUILD_APP=ON
 
       - name: Build
         run: cmake --build build --config ${{ matrix.build_type }} --parallel
@@ -61,6 +62,7 @@ jobs:
             -DPANOBEAUTY_BUILD_TESTS=ON \
             -DPANOBEAUTY_BUILD_CLI=ON \
             -DPANOBEAUTY_BUILD_EXAMPLES=ON \
+            -DPANOBEAUTY_BUILD_APP=ON \
             -DCMAKE_CXX_FLAGS="-fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all"
 
       - name: Build
@@ -83,7 +85,8 @@ jobs:
             -DPANOBEAUTY_WARNINGS_AS_ERRORS=ON \
             -DPANOBEAUTY_BUILD_TESTS=OFF \
             -DPANOBEAUTY_BUILD_CLI=ON \
-            -DPANOBEAUTY_BUILD_EXAMPLES=OFF
+            -DPANOBEAUTY_BUILD_EXAMPLES=OFF \
+            -DPANOBEAUTY_BUILD_APP=OFF
 
       - name: Build and install
         run: |
@@ -101,3 +104,38 @@ jobs:
         run: |
           ./consumer-build/panobeauty_consumer
           "$RUNNER_TEMP/panobeauty-install/bin/panobeauty_cli" --version
+
+  benchmark:
+    name: ubuntu-latest / Release benchmark report
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Configure
+        run: |
+          cmake -S . -B build \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DPANOBEAUTY_WARNINGS_AS_ERRORS=ON \
+            -DPANOBEAUTY_BUILD_TESTS=OFF \
+            -DPANOBEAUTY_BUILD_CLI=OFF \
+            -DPANOBEAUTY_BUILD_EXAMPLES=OFF \
+            -DPANOBEAUTY_BUILD_APP=ON
+
+      - name: Build benchmark
+        run: cmake --build build --config Release --parallel --target panobeauty_bench panobeauty_app
+
+      - name: Run full benchmark with quality gates
+        run: ./build/apps/bench/panobeauty_bench --check --output-dir bench-report
+
+      - name: Render application smokeshot (headless studio shell)
+        run: |
+          ./build/apps/studio/panobeauty_app --mode pano --yaw 140 --pitch 8 --width 960 --height 540 --frames 2 --screenshot bench-report/app_pano.png
+          ./build/apps/studio/panobeauty_app --mode beauty --width 960 --height 540 --frames 1 --screenshot bench-report/app_beauty.png
+
+      - name: Upload benchmark report
+        uses: actions/upload-artifact@v4
+        with:
+          name: panobeauty-benchmark-report
+          path: bench-report
+          if-no-files-found: error

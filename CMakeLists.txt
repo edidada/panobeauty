@@ -19,6 +19,7 @@ endif()
 option(PANOBEAUTY_BUILD_TESTS "Build panobeauty unit tests" ${PANOBEAUTY_IS_TOP_LEVEL})
 option(PANOBEAUTY_BUILD_CLI "Build the panobeauty_cli command line tool" ${PANOBEAUTY_IS_TOP_LEVEL})
 option(PANOBEAUTY_BUILD_EXAMPLES "Build example programs" ${PANOBEAUTY_IS_TOP_LEVEL})
+option(PANOBEAUTY_BUILD_APP "Build panobeauty_app (studio app) and panobeauty_bench" ${PANOBEAUTY_IS_TOP_LEVEL})
 option(PANOBEAUTY_WARNINGS_AS_ERRORS "Treat compiler warnings as errors" OFF)
 option(PANOBEAUTY_ENABLE_SANITIZERS "Enable AddressSanitizer + UndefinedBehaviorSanitizer (GCC/Clang)" OFF)
 
@@ -125,6 +126,17 @@ if(PANOBEAUTY_BUILD_EXAMPLES)
 endif()
 
 # ---------------------------------------------------------------------------
+# Studio application + benchmark harness
+# ---------------------------------------------------------------------------
+if(PANOBEAUTY_BUILD_APP)
+  if(APPLE)
+    enable_language(OBJCXX)
+  endif()
+  add_subdirectory(apps/studio)
+  add_subdirectory(apps/bench)
+endif()
+
+# ---------------------------------------------------------------------------
 # Tests
 # ---------------------------------------------------------------------------
 if(PANOBEAUTY_BUILD_TESTS AND BUILD_TESTING)
@@ -151,6 +163,16 @@ if(PANOBEAUTY_BUILD_TESTS AND BUILD_TESTING)
     file(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/quickstart_out")
     add_test(NAME quickstart_smoke COMMAND panobeauty_quickstart
              WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/quickstart_out")
+  endif()
+
+  if(PANOBEAUTY_BUILD_APP)
+    add_test(NAME bench_quick COMMAND panobeauty_bench --quick --check
+             --output-dir "${CMAKE_CURRENT_BINARY_DIR}/bench_quick_out")
+    if(NOT WIN32 AND NOT APPLE)
+      add_test(NAME app_smoke COMMAND panobeauty_app --frames 2 --width 320 --height 180
+               --screenshot "${CMAKE_CURRENT_BINARY_DIR}/app_smoke.png")
+      set_tests_properties(app_smoke PROPERTIES WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
+    endif()
   endif()
 endif()
 
