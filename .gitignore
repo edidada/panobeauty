@@ -1,0 +1,26 @@
+# Build directories
+build/
+build-*/
+cmake-build-*/
+out/
+install/
+
+# IDE / editor
+.vs/
+.vscode/
+.idea/
+*.sln
+*.vcxproj*
+*.xcodeproj/
+*.user
+compile_commands.json
+.cache/
+
+# OS noise
+.DS_Store
+Thumbs.db
+
+# Test / example artifacts
+*.ppm
+*.pgm
+!tests/data/**

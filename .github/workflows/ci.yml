@@ -1,0 +1,103 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-test:
+    name: ${{ matrix.os }} / ${{ matrix.build_type }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+        build_type: [Debug, Release]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Configure
+        shell: bash
+        run: |
+          cmake -S . -B build \
+            -DCMAKE_BUILD_TYPE=${{ matrix.build_type }} \
+            -DPANOBEAUTY_WARNINGS_AS_ERRORS=ON \
+            -DPANOBEAUTY_BUILD_TESTS=ON \
+            -DPANOBEAUTY_BUILD_CLI=ON \
+            -DPANOBEAUTY_BUILD_EXAMPLES=ON
+
+      - name: Build
+        run: cmake --build build --config ${{ matrix.build_type }} --parallel
+
+      - name: Test
+        run: ctest --test-dir build -C ${{ matrix.build_type }} --output-on-failure --no-tests=error
+
+  sanitizers:
+    name: ubuntu-latest / ASan + UBSan
+    runs-on: ubuntu-latest
+    env:
+      ASAN_OPTIONS: detect_leaks=1:abort_on_error=1
+      UBSAN_OPTIONS: print_stacktrace=1:halt_on_error=1
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Configure
+        run: |
+          cmake -S . -B build \
+            -DCMAKE_BUILD_TYPE=Debug \
+            -DPANOBEAUTY_WARNINGS_AS_ERRORS=ON \
+            -DPANOBEAUTY_BUILD_TESTS=ON \
+            -DPANOBEAUTY_BUILD_CLI=ON \
+            -DPANOBEAUTY_BUILD_EXAMPLES=ON \
+            -DCMAKE_CXX_FLAGS="-fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all"
+
+      - name: Build
+        run: cmake --build build --parallel
+
+      - name: Test
+        run: ctest --test-dir build --output-on-failure --no-tests=error
+
+  install-consumer:
+    name: ubuntu-latest / install + find_package
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Configure
+        run: |
+          cmake -S . -B build \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DPANOBEAUTY_WARNINGS_AS_ERRORS=ON \
+            -DPANOBEAUTY_BUILD_TESTS=OFF \
+            -DPANOBEAUTY_BUILD_CLI=ON \
+            -DPANOBEAUTY_BUILD_EXAMPLES=OFF
+
+      - name: Build and install
+        run: |
+          cmake --build build --parallel
+          cmake --install build --prefix "$RUNNER_TEMP/panobeauty-install"
+
+      - name: Build consumer against the installed package
+        run: |
+          cmake -S examples/consumer -B consumer-build \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_PREFIX_PATH="$RUNNER_TEMP/panobeauty-install"
+          cmake --build consumer-build --parallel
+
+      - name: Run consumer and installed CLI
+        run: |
+          ./consumer-build/panobeauty_consumer
+          "$RUNNER_TEMP/panobeauty-install/bin/panobeauty_cli" --version

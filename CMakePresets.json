@@ -1,0 +1,84 @@
+{
+  "version": 3,
+  "cmakeMinimumRequired": {
+    "major": 3,
+    "minor": 20,
+    "patch": 0
+  },
+  "configurePresets": [
+    {
+      "name": "dev-debug",
+      "displayName": "Developer Debug (warnings as errors, tests + CLI + examples)",
+      "binaryDir": "${sourceDir}/build/dev-debug",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug",
+        "PANOBEAUTY_WARNINGS_AS_ERRORS": "ON",
+        "PANOBEAUTY_BUILD_TESTS": "ON",
+        "PANOBEAUTY_BUILD_CLI": "ON",
+        "PANOBEAUTY_BUILD_EXAMPLES": "ON"
+      }
+    },
+    {
+      "name": "dev-release",
+      "displayName": "Developer Release",
+      "binaryDir": "${sourceDir}/build/dev-release",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "PANOBEAUTY_WARNINGS_AS_ERRORS": "ON",
+        "PANOBEAUTY_BUILD_TESTS": "ON",
+        "PANOBEAUTY_BUILD_CLI": "ON",
+        "PANOBEAUTY_BUILD_EXAMPLES": "ON"
+      }
+    },
+    {
+      "name": "asan",
+      "displayName": "Debug + ASan/UBSan (GCC/Clang)",
+      "binaryDir": "${sourceDir}/build/asan",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug",
+        "PANOBEAUTY_WARNINGS_AS_ERRORS": "ON",
+        "PANOBEAUTY_ENABLE_SANITIZERS": "ON",
+        "PANOBEAUTY_BUILD_TESTS": "ON",
+        "PANOBEAUTY_BUILD_CLI": "ON",
+        "PANOBEAUTY_BUILD_EXAMPLES": "ON"
+      }
+    }
+  ],
+  "buildPresets": [
+    {
+      "name": "dev-debug",
+      "configurePreset": "dev-debug"
+    },
+    {
+      "name": "dev-release",
+      "configurePreset": "dev-release"
+    },
+    {
+      "name": "asan",
+      "configurePreset": "asan"
+    }
+  ],
+  "testPresets": [
+    {
+      "name": "dev-debug",
+      "configurePreset": "dev-debug",
+      "output": {
+        "outputOnFailure": true
+      }
+    },
+    {
+      "name": "dev-release",
+      "configurePreset": "dev-release",
+      "output": {
+        "outputOnFailure": true
+      }
+    },
+    {
+      "name": "asan",
+      "configurePreset": "asan",
+      "output": {
+        "outputOnFailure": true
+      }
+    }
+  ]
+}
