@@ -251,33 +251,39 @@ double pixel_luma(const Rgba& p) {
          0.114 * static_cast<double>(p.b);
 }
 
-int dark_pixels_on_row(const Image& image, int y, int x0, int x1) {
-  int count = 0;
-  for (int x = x0; x <= x1; ++x) {
-    if (pixel_luma(image.pixel(x, y)) < 100.0) {
-      ++count;
-    }
-  }
-  return count;
+constexpr double kTestSkinLuma = 0.299 * 205.0 + 0.587 * 150.0 + 0.114 * 125.0;
+
+// Fractional coverage of a dark test mark over the flat skin background.
+double dark_coverage(const Rgba& p, double dark_luma) {
+  return std::clamp((kTestSkinLuma - pixel_luma(p)) / (kTestSkinLuma - dark_luma), 0.0, 1.0);
 }
 
-std::pair<double, double> dark_centroid(const Image& image) {
+double coverage_on_row(const Image& image, int y, int x0, int x1, double dark_luma) {
+  double sum = 0.0;
+  for (int x = x0; x <= x1; ++x) {
+    sum += dark_coverage(image.pixel(x, y), dark_luma);
+  }
+  return sum;
+}
+
+std::pair<double, double> coverage_centroid(const Image& image, double dark_luma) {
   double sx = 0.0;
   double sy = 0.0;
-  int count = 0;
+  double wsum = 0.0;
   for (int y = 0; y < image.height(); ++y) {
     for (int x = 0; x < image.width(); ++x) {
-      if (pixel_luma(image.pixel(x, y)) < 100.0) {
-        sx += static_cast<double>(x);
-        sy += static_cast<double>(y);
-        ++count;
+      const double c = dark_coverage(image.pixel(x, y), dark_luma);
+      if (c > 0.0) {
+        sx += c * static_cast<double>(x);
+        sy += c * static_cast<double>(y);
+        wsum += c;
       }
     }
   }
-  if (count == 0) {
+  if (wsum <= 0.0) {
     return {0.0, 0.0};
   }
-  return {sx / static_cast<double>(count), sy / static_cast<double>(count)};
+  return {sx / wsum, sy / wsum};
 }
 
 // ---------------------------------------------------------------------------
@@ -420,14 +426,15 @@ void benchmark_beauty_quality(std::vector<Metric>& metrics,
       }
     }
     const Image eye_before = eye;
-    const int width_before = dark_pixels_on_row(eye, 140, 100, 200);
+    const double eye_dark_luma = pixel_luma(kDark);
+    const double width_before = coverage_on_row(eye, 140, 100, 200, eye_dark_luma);
     FaceGeometry geometry;
     geometry.left_eye = Vec2{150.0, 140.0};
     geometry.right_eye = Vec2{250.0, 140.0};
     BeautyParams params;
     params.big_eyes = 1.0;
     BeautyPipeline(params).process(eye, &geometry);
-    const int width_after = dark_pixels_on_row(eye, 140, 100, 200);
+    const double width_after = coverage_on_row(eye, 140, 100, 200, eye_dark_luma);
 
     // Solve rd * (1 - 0.35 * (1 - (rd / R)^2)^2) = 15, R = 0.30 * IPD = 30.
     auto source_radius = [](double rd) {
@@ -447,7 +454,7 @@ void benchmark_beauty_quality(std::vector<Metric>& metrics,
     }
     const double rd = 0.5 * (lo + hi);
     const double expected_mag = rd / 15.0;
-    const double measured_mag = static_cast<double>(width_after) / static_cast<double>(width_before);
+    const double measured_mag = width_after / width_before;
     const double err_pct = std::fabs(measured_mag / expected_mag - 1.0) * 100.0;
     Metric& m = add_metric(metrics, "beauty.eye_magnification_error_pct", "大眼几何放大误差", kCatQ,
                            err_pct, "%", 2,
@@ -484,7 +491,7 @@ void benchmark_beauty_quality(std::vector<Metric>& metrics,
       }
     }
     const Image slim_before = slim;
-    const auto c_before = dark_centroid(slim);
+    const double slim_dark_luma = pixel_luma(kDark);
     FaceGeometry geometry;
     geometry.left_eye = Vec2{150.0, 140.0};
     geometry.right_eye = Vec2{250.0, 140.0};
@@ -492,21 +499,42 @@ void benchmark_beauty_quality(std::vector<Metric>& metrics,
     BeautyParams params;
     params.slim_face = 1.0;
     BeautyPipeline(params).process(slim, &geometry);
-    const auto c_after = dark_centroid(slim);
+    const auto c_after = coverage_centroid(slim, slim_dark_luma);
 
-    const double vx = 100.0 - 200.0;
-    const double vy = 220.0 - 175.0;
-    const double len = std::hypot(vx, vy);
+    // Forward-map every source mark pixel through the documented displacement field.
     const double shift = 0.10 * 100.0;  // jaw_max_shift = 0.10 * IPD
-    const double exp_dx = -(vx / len) * shift;
-    const double exp_dy = -(vy / len) * shift;
-    const double md_x = c_after.first - c_before.first;
-    const double md_y = c_after.second - c_before.second;
-    const double err_pct = std::hypot(md_x - exp_dx, md_y - exp_dy) / shift * 100.0;
+    double exp_x = 0.0;
+    double exp_y = 0.0;
+    int mark_pixels = 0;
+    for (int y = 0; y < 300; ++y) {
+      for (int x = 0; x < 400; ++x) {
+        const int idx = x - 100;
+        const int idy = y - 220;
+        if (idx * idx + idy * idy >= 16) {
+          continue;
+        }
+        const double px = static_cast<double>(x);
+        const double py = static_cast<double>(y);
+        const double rx = px - 200.0;
+        const double ry = py - 175.0;
+        const double rlen = std::hypot(rx, ry);
+        const double jx = px - 100.0;
+        const double jy = py - 220.0;
+        const double q = std::max(0.0, 1.0 - (jx * jx + jy * jy) / (50.0 * 50.0));
+        const double influence = std::min(q * q, 1.0);
+        const double d = shift * influence;
+        exp_x += px - (rx / rlen) * d;
+        exp_y += py - (ry / rlen) * d;
+        ++mark_pixels;
+      }
+    }
+    exp_x /= static_cast<double>(mark_pixels);
+    exp_y /= static_cast<double>(mark_pixels);
+    const double err_pct = std::hypot(c_after.first - exp_x, c_after.second - exp_y) / shift * 100.0;
     Metric& m = add_metric(metrics, "beauty.slim_displacement_error_pct", "瘦脸轮廓位移误差",
                            kCatQ, err_pct, "%", 2,
-                           "商业级瘦脸：轮廓位移误差 <= 5-8%，ROI 外零变形");
-    apply_gate(m, 8.0, false, "<= 8.00%");
+                           "商业级瘦脸：轮廓位移误差 <= 5%，ROI 外零变形");
+    apply_gate(m, 5.0, false, "<= 5.00%");
 
     const Rgba& far_after = slim.pixel(380, 10);
     int far_diff = std::max(std::abs(static_cast<int>(far_after.r) - static_cast<int>(slim_before.pixel(380, 10).r)),
@@ -554,13 +582,21 @@ void benchmark_beauty_quality(std::vector<Metric>& metrics,
                            kCatQ, score, "bool", 0,
                            "商业 SDK：确定性输出、Alpha 通道零改动");
     apply_gate(m, 1.0, true, ">= 1");
+  }
 
-    if (save_previews) {
-      save_png((output_dir / "beauty_before.png").string(), demo.image);
-      Image after = demo.image;
-      pipeline.process(after, &demo.geometry);
-      save_png((output_dir / "beauty_after.png").string(), after);
-    }
+  if (save_previews) {
+    DemoPortrait preview = make_demo_portrait(640, 360);
+    save_png((output_dir / "beauty_before.png").string(), preview.image);
+    BeautyParams pp;
+    pp.skin_smoothing = 0.65;
+    pp.whitening = 0.35;
+    pp.rosy = 0.30;
+    pp.sharpen = 0.25;
+    pp.slim_face = 0.35;
+    pp.big_eyes = 0.40;
+    Image after = preview.image;
+    BeautyPipeline(pp).process(after, &preview.geometry);
+    save_png((output_dir / "beauty_after.png").string(), after);
   }
 }
 
@@ -660,6 +696,10 @@ void benchmark_panorama_quality(std::vector<Metric>& metrics,
     apply_gate(ms, 0.98, true, ">= 0.9800");
     if (save_previews) {
       save_png((output_dir / "pano_view.png").string(), rendered);
+      const Image demo_pano = make_demo_panorama(2048, 1024);
+      const Image demo_view = PanoramaRenderer::render(
+          demo_pano, Camera(CameraState{140.0, 8.0, 0.0, 80.0}), 960, 540);
+      save_png((output_dir / "pano_demo.png").string(), demo_view);
     }
   }
 
@@ -970,7 +1010,8 @@ void write_markdown(const std::filesystem::path& path, const Options& options,
 
   if (has_previews) {
     out << "\n## 预览图\n\n";
-    out << "![全景视图](pano_view.png)\n\n";
+    out << "![应用全景演示](pano_demo.png)\n\n";
+    out << "![全景解析参考视图](pano_view.png)\n\n";
     out << "![接缝视角](pano_seam.png)\n\n";
     out << "![美颜前](beauty_before.png) ![美颜后](beauty_after.png)\n";
   }
@@ -1041,7 +1082,8 @@ void write_html(const std::filesystem::path& path, const Options& options,
 
   if (has_previews) {
     out << "<h2>预览图</h2>\n<div class=\"preview\">\n"
-           "<figure><img src=\"pano_view.png\" alt=\"全景视图\"><figcaption>全景视图（yaw 37°, pitch 12°, roll 5°）</figcaption></figure>\n"
+           "<figure><img src=\"pano_demo.png\" alt=\"应用全景演示\"><figcaption>panobeauty 应用内置全景演示（yaw 140°, pitch 8°）</figcaption></figure>\n"
+           "<figure><img src=\"pano_view.png\" alt=\"全景解析参考视图\"><figcaption>解析参考场重投影（yaw 37°, pitch 12°, roll 5°）</figcaption></figure>\n"
            "<figure><img src=\"pano_seam.png\" alt=\"接缝视角\"><figcaption>±180° 经线接缝视角（yaw 180°）</figcaption></figure>\n"
            "<figure><img src=\"beauty_before.png\" alt=\"美颜前\"><figcaption>美颜前</figcaption></figure>\n"
            "<figure><img src=\"beauty_after.png\" alt=\"美颜后\"><figcaption>美颜后（大眼/瘦脸/磨皮/美白/红润/锐化）</figcaption></figure>\n"
