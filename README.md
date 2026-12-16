@@ -84,6 +84,17 @@ Windows 下可以在 Visual Studio 里直接用 “Open Folder / 打开文件夹
 CMake 会自动读取 `CMakeLists.txt` 与 `CMakePresets.json`；macOS 下可使用
 `cmake -G Xcode -S . -B build-xcode` 生成 Xcode 工程。
 
+### xmake（本分支新增）
+
+```bash
+xmake f -y -m release
+xmake build -y -a
+xmake run panobeauty_tests
+xmake run panobeauty_bench --quick --check --output-dir bench-quick
+```
+
+目标与平台差异见 [docs/BUILD_TOOLS.md](docs/BUILD_TOOLS.md)；专用 CI 为 `.github/workflows/xmake.yml`。其余分支：`conan2`、`vcpkg`。
+
 ### 作为安装包被其他项目消费
 
 ```bash

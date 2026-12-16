@@ -1,0 +1,52 @@
+name: xmake
+
+on:
+  push:
+    branches: [xmake]
+  pull_request:
+    branches: [xmake]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: xmake-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  xmake-build-and-test:
+    name: ${{ matrix.os }} / ${{ matrix.mode }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+        mode: [debug, release]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup xmake
+        uses: xmake-io/github-action-setup-xmake@v1
+        with:
+          xmake-version: latest
+
+      - name: Configure
+        run: xmake f -y -m ${{ matrix.mode }}
+
+      - name: Build all targets
+        run: xmake build -y -a -v
+
+      - name: Unit tests
+        run: xmake run panobeauty_tests
+
+      - name: CLI smoke
+        run: xmake run panobeauty_cli --version
+
+      - name: Benchmark quick gates
+        run: xmake run panobeauty_bench --quick --check --output-dir bench-quick
+
+      - name: Headless app smoke (Linux)
+        if: runner.os == 'Linux'
+        run: xmake run panobeauty_app --frames 2 --width 320 --height 180 --screenshot app_smoke.png
