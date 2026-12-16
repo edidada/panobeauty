@@ -1,0 +1,59 @@
+name: vcpkg
+
+on:
+  push:
+    branches: [vcpkg]
+  pull_request:
+    branches: [vcpkg]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: vcpkg-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  vcpkg-port:
+    name: ${{ matrix.os }} / vcpkg port + consumer
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Ensure vcpkg and install port
+        shell: bash
+        run: |
+          set -e
+          if [ -n "$VCPKG_ROOT" ] && { [ -x "$VCPKG_ROOT/vcpkg" ] || [ -f "$VCPKG_ROOT/vcpkg.exe" ]; }; then
+            echo "Using preinstalled vcpkg at $VCPKG_ROOT"
+          else
+            VCPKG_DIR="$RUNNER_TEMP/vcpkg"
+            git clone --depth 1 https://github.com/microsoft/vcpkg.git "$VCPKG_DIR"
+            if [ "$RUNNER_OS" = "Windows" ]; then
+              cmd //c "$(cygpath -w "$VCPKG_DIR/bootstrap-vcpkg.bat")" -disableMetrics
+            else
+              "$VCPKG_DIR/bootstrap-vcpkg.sh" -disableMetrics
+            fi
+            echo "VCPKG_ROOT=$VCPKG_DIR" >> "$GITHUB_ENV"
+          fi
+          VCPKG_EXE="$VCPKG_ROOT/vcpkg"
+          if [ -f "$VCPKG_EXE.exe" ]; then VCPKG_EXE="$VCPKG_EXE.exe"; fi
+          "$VCPKG_EXE" version
+          "$VCPKG_EXE" install panobeauty --overlay-ports="$GITHUB_WORKSPACE/ports" --clean-after-build
+          "$VCPKG_EXE" list panobeauty
+
+      - name: Build and run consumer against vcpkg-installed panobeauty
+        shell: bash
+        run: |
+          set -e
+          cmake -S examples/consumer -B consumer-build -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_TOOLCHAIN_FILE="$VCPKG_ROOT/scripts/buildsystems/vcpkg.cmake"
+          cmake --build consumer-build
+          ./consumer-build/panobeauty_consumer

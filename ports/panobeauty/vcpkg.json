@@ -1,0 +1,19 @@
+{
+  "name": "panobeauty",
+  "version": "1.0.0",
+  "description": "Cross-platform C++17 beauty filter & 360-degree panorama playback core library",
+  "homepage": "https://github.com/edidada/panobeauty",
+  "documentation": "https://github.com/edidada/panobeauty/blob/main/README.md",
+  "license": "MIT",
+  "supports": "!(uwp | xbox)",
+  "dependencies": [
+    {
+      "name": "vcpkg-cmake",
+      "host": true
+    },
+    {
+      "name": "vcpkg-cmake-config",
+      "host": true
+    }
+  ]
+}

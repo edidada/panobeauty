@@ -84,6 +84,17 @@ Windows 下可以在 Visual Studio 里直接用 “Open Folder / 打开文件夹
 CMake 会自动读取 `CMakeLists.txt` 与 `CMakePresets.json`；macOS 下可使用
 `cmake -G Xcode -S . -B build-xcode` 生成 Xcode 工程。
 
+### vcpkg 端口（本分支新增）
+
+```bash
+vcpkg install panobeauty --overlay-ports=/path/to/panobeauty/ports
+cmake -S examples/consumer -B consumer-build -G Ninja \
+  -DCMAKE_TOOLCHAIN_FILE="$VCPKG_ROOT/scripts/buildsystems/vcpkg.cmake"
+cmake --build consumer-build && ./consumer-build/panobeauty_consumer
+```
+
+端口文件与说明见 [ports/panobeauty](ports/panobeauty) 与 [docs/BUILD_TOOLS.md](docs/BUILD_TOOLS.md)；专用 CI 为 `.github/workflows/vcpkg.yml`。其余分支：`conan2`、`xmake`。
+
 ### 作为安装包被其他项目消费
 
 ```bash
