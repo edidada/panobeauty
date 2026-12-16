@@ -81,6 +81,12 @@ class PANOBEAUTY_API Camera {
   /// The vertical FOV is fov_deg(); horizontal FOV follows from aspect.
   /// Throws std::invalid_argument for non-finite input or non-positive aspect.
   Vec3 ray_direction(double ndc_x, double ndc_y, double aspect) const;
+
+ private:
+  double yaw_deg_ = 0.0;
+  double pitch_deg_ = 0.0;
+  double roll_deg_ = 0.0;
+  double fov_deg_ = kDefaultFovDeg;
 };
 
 /// Maps a world-space direction to equirectangular texture coordinates.
