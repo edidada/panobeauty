@@ -6,6 +6,7 @@
 #include <string>
 #include <vector>
 
+#include "panobeauty/accelerator/compute.h"
 #include "panobeauty/pano/camera.h"
 #include "panobeauty/studio/studio_app.h"
 #include "panobeauty/version.h"
@@ -33,6 +34,7 @@ OPTIONS
   --fov <deg>        Initial vertical FOV (default 75).
   --frames <n>       Number of frames to simulate (default 1).
   --screenshot <path>  Save the last rendered frame (.png or .ppm).
+  --backend <auto|cpu|gpu>  Compute backend (default auto: GPU if present).
   --help, -h         Show this help.
   --version, -V      Show the version.
 )USAGE";
@@ -78,6 +80,7 @@ struct Options {
   CameraState camera;
   int frames = 1;
   std::string screenshot;
+  panobeauty::ComputeBackend backend = panobeauty::ComputeBackend::Auto;
 };
 
 Options parse_options(const std::vector<std::string>& args) {
@@ -118,6 +121,12 @@ Options parse_options(const std::vector<std::string>& args) {
       options.frames = parse_int(value(), option);
     } else if (option == "--screenshot") {
       options.screenshot = value();
+    } else if (option == "--backend") {
+      const std::string v = value();
+      if (v != "auto" && v != "cpu" && v != "gpu") {
+        throw UsageError("invalid --backend: '" + v + "' (expected auto, cpu or gpu)");
+      }
+      options.backend = panobeauty::Compute::parse_backend(v);
     } else {
       throw UsageError("unknown option: " + option);
     }
@@ -153,6 +162,7 @@ int main(int argc, char** argv) {
     StudioApp app(options.width, options.height);
     app.set_mode(options.mode);
     app.set_compare(options.compare);
+    app.set_backend(options.backend);
     app.set_camera(Camera(options.camera));
 
     for (int f = 0; f < options.frames; ++f) {

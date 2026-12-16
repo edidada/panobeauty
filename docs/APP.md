@@ -53,7 +53,7 @@ cmake --build build --config Release --target panobeauty_app
 - **画质**（对齐商业旗舰 SDK / 顶级全景软件的质量目标，纯 CPU 参考实现不损失精度）：
   - 美颜：肤色高频噪声抑制（dB）、五官轮廓对比度保留率（%）、非肤色区串色（0 LSB）、肤色映射量化误差（≤0.5 LSB）、大眼放大几何误差与 ROI 泄漏、瘦脸位移几何误差与远端泄漏、重复处理逐像素确定性及 Alpha 不变
   - 全景：对独立实现的解析参考场做 RGB PSNR 与 luma SSIM（斜视角 + ±180° 接缝视角）、天顶极区中心采样误差
-- **性能**（CPU 单线程参考基线，门槛宽松以保证 CI 稳定性；同时给出与行业 GPU 60fps 预算 16.67 ms/帧的差距倍数，用于指导后续 SIMD / 多线程 / 着色器移植）：
+- **性能**（当前为运行时选定的计算后端：`Auto` 有 OpenCL GPU 用 GPU，否则原生多线程 CPU；可通过 `--backend auto|cpu|gpu` 指定，CI 基准作业运行原生多线程 CPU，OpenCL 路径由 POCL 作业验证）：
   - 美颜：1080p 全流程与轻量档单帧耗时、吞吐（MP/s）
   - 全景：4096×2048 → 1920×1080、8192×4096 → 1920×1080 单帧耗时与输出吞吐（MP/s）
 - **交互**：360° 整圈拖拽回中误差、松手惯性自然停止时间
@@ -93,4 +93,5 @@ cmake --build build --config Release --target panobeauty_app
 说明：
 
 - 画质指标均对齐商业旗舰 SDK 的目标：磨皮在压低噪声 10.88 dB 的同时保留 95.1% 五官边缘对比度，ROI 外零改动；全景重投影与 ±180° 接缝 PSNR 均超过 62 dB，远高于 38 dB 目标。
-- 性能为 CPU 单线程参考实现：美颜 1080p 约 220 ms（与 GPU 60fps 预算相差约 13.2 倍）、4K/8K 全景 → 1080p 约 177–181 ms（相差约 10.6 倍）。按 `docs/PORTING.md` §5 的公式映射到 HLSL/MSL/GLSL 着色器并配合 GPU 纹理采样即可消除该差距；CPU 侧继续优化方向为 SIMD、多线程按行切分与提前掩码跳过非肤色区域。
+- 性能早期为 CPU 单线程参考基线（美颜 1080p 约 220 ms、4K/8K 全景 → 1080p 约 177–181 ms）；本版本已加入运行时动态 OpenCL GPU 后端与 CPU 多线程按行并行，历史数字仅作对照，最新数据以报告中的 `backend_label` 与实测列为准。
+- `panobeauty_bench --backend gpu` 可在具备 OpenCL 的设备（含 CI 的 POCL）上强制走 OpenCL 内核；`panobeauty_cli devices` 查看设备探测与后端选择结果。

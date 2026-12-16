@@ -6,8 +6,10 @@
 [![Platforms](https://img.shields.io/badge/platforms-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey.svg)](#平台支持)
 
 面向 **Windows / macOS / Linux** 的跨平台 C++17 **美颜滤镜** 与 **360° 全景播放** 核心库。
-纯 CPU 参考实现，**零第三方运行时依赖**，确定性输出、逐平台 CI 验证，可直接作为
+运行时动态检测计算设备：**有 OpenCL GPU 用 GPU，无 GPU 自动回退原生多线程 CPU**；OpenCL 通过运行时动态加载，无编译期依赖、零第三方运行时依赖，确定性输出、逐平台 CI 验证，可直接作为
 Direct3D 11 / Metal / OpenGL ES 外壳或命令行批处理的核心算法层。
+
+- **计算后端（`panobeauty::Compute`）**：`ComputeBackend::{Auto, Cpu, Gpu}`，`Auto` 优先 OpenCL GPU（无则多线程 CPU）；`panobeauty_cli devices` 可查看探测结果；环境变量 `PANOBEAUTY_COMPUTE=auto|cpu|gpu`；OpenCL 内核覆盖全景重投影与美颜全流程，CPU 侧按行多线程并行（默认使用硬件线程数，上限 32）并做单遍融合优化
 
 - **Windows**：MSVC 2022 编译，可作为 Win32 / WinUI / D3D11 播放器外壳的算法核心
 - **macOS**：AppleClang（Xcode 或 CMake GUI）编译，可与 Objective-C++ / Metal 外壳混编
@@ -38,7 +40,7 @@ Direct3D 11 / Metal / OpenGL ES 外壳或命令行批处理的核心算法层。
 
 - `panobeauty::Image`：紧凑 RGBA8 图像容器，边界检查访问 + 非检查快路径
 - 二进制 PPM (P6) / PGM (P5) 读写：注释、CRLF、任意 `maxval`（1–65535）缩放、严格错误检查
-- `panobeauty_cli`：`info` / `render` / `beauty` 三个子命令
+- `panobeauty_cli`：`info` / `render` / `beauty` / `devices` 子命令，支持 `--backend auto|cpu|gpu`
 - **`panobeauty_app`（studio 应用）**：直接调用本库的跨平台应用 —— Windows 为 Win32 + GDI 窗口程序，macOS 为 AppKit 窗口程序，Linux 为无窗口命令行形态；内置合成 360° 全景与人像素材，支持拖拽/惯性/缩放、全景与美颜模式切换、前后分屏对比、PNG 截图
 - **`panobeauty_bench`（应用效果基准）**：量化美颜与全景的画质/性能/交互指标，对标国内外旗舰 GPU 管线的公开规格档位，输出 Markdown / JSON / HTML 报告与预览图；完整结果见 [docs/APP.md](docs/APP.md)
 - CMake 安装导出包：`find_package(panobeauty CONFIG REQUIRED)` → `panobeauty::panobeauty`
@@ -267,6 +269,7 @@ panobeauty/
 
 ## 路线图
 
+- [x] OpenCL GPU 后端（运行时动态加载，有 GPU 用 GPU，无 GPU 自动回退多线程 CPU）与 `panobeauty_cli devices` 设备探测
 - [ ] CUDA / Direct3D 11 / Metal 计算着色器后端（与 CPU 参考实现保持逐像素可对照）
 - [ ] NV12 / YUV420P 零拷贝输入输出
 - [ ] 视频帧序列输入（FFmpeg 适配层示例：Windows Media Foundation / macOS AVFoundation）

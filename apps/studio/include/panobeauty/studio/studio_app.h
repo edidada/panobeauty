@@ -2,6 +2,7 @@
 
 #include <string>
 
+#include "panobeauty/accelerator/compute.h"
 #include "panobeauty/beauty/beauty_params.h"
 #include "panobeauty/image/image.h"
 #include "panobeauty/pano/camera.h"
@@ -41,6 +42,10 @@ class StudioApp {
   void clear_pan_keys();
   void set_camera(const Camera& camera);
 
+  /// Selects Auto (GPU when available), Cpu or Gpu for rendering.
+  void set_backend(ComputeBackend backend);
+  ComputeBackend backend() const noexcept { return backend_; }
+
   /// Saves the most recently rendered frame. `.png` uses the built-in PNG
   /// writer, anything else goes through panobeauty::save_image (PPM).
   bool save_screenshot(const std::string& path) const;
@@ -69,6 +74,7 @@ class StudioApp {
   Image frame_;
   FaceGeometry face_;
   BeautyParams beauty_params_;
+  ComputeBackend backend_ = ComputeBackend::Auto;
   OrbitController orbit_;
 
   bool beauty_dirty_ = true;

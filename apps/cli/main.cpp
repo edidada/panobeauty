@@ -8,6 +8,7 @@
 #include <string>
 #include <vector>
 
+#include "panobeauty/accelerator/compute.h"
 #include "panobeauty/beauty/beauty_pipeline.h"
 #include "panobeauty/image/image.h"
 #include "panobeauty/image/io.h"
@@ -21,6 +22,8 @@ using panobeauty::BeautyParams;
 using panobeauty::BeautyPipeline;
 using panobeauty::Camera;
 using panobeauty::CameraState;
+using panobeauty::Compute;
+using panobeauty::ComputeBackend;
 using panobeauty::FaceGeometry;
 using panobeauty::Image;
 using panobeauty::PanoramaRenderer;
@@ -41,6 +44,7 @@ COMMANDS
   info <input>                  Print dimensions and mean luma of a PPM/PGM image.
   render <input> <output>       Render a perspective viewport from an equirectangular image.
   beauty <input> <output>       Apply the beauty pipeline (warp + skin + sharpen).
+  devices                       List detected compute devices and active backend.
   --help, -h                    Show this help.
   --version, -V                 Show the version.
 
@@ -51,6 +55,7 @@ RENDER OPTIONS
   --fov <deg>       Vertical field of view (default 75, clamped to [20, 120]).
   --width <px>      Output width (default 640).
   --height <px>     Output height (default 360).
+  --backend <auto|cpu|gpu>  Compute backend (default auto: GPU if present).
 
 BEAUTY OPTIONS (values in [0, 1])
   --smooth <v>      Edge-preserving skin smoothing.
@@ -62,6 +67,7 @@ BEAUTY OPTIONS (values in [0, 1])
   --left-eye x,y    Left eye landmark in pixels.
   --right-eye x,y   Right eye landmark in pixels.
   --jaw x,y         Jaw-line landmark in pixels (repeatable).
+  --backend <auto|cpu|gpu>  Compute backend (default auto: GPU if present).
 
 EXAMPLES
   panobeauty info photo.ppm
@@ -106,6 +112,40 @@ std::string next_value(const std::vector<std::string>& args, std::size_t& index,
   return args[index];
 }
 
+ComputeBackend parse_backend_option(const std::string& value, const std::string& option) {
+  if (value == "auto") {
+    return ComputeBackend::Auto;
+  }
+  if (value == "cpu") {
+    return ComputeBackend::Cpu;
+  }
+  if (value == "gpu") {
+    return ComputeBackend::Gpu;
+  }
+  throw UsageError("invalid value for " + option + ": '" + value + "' (expected auto|cpu|gpu)");
+}
+
+int cmd_devices(const std::vector<std::string>& args) {
+  if (args.size() != 1) {
+    throw UsageError("devices takes no arguments");
+  }
+  const auto devices = Compute::enumerate_devices();
+  std::cout << "active: " << Compute::backend_label() << " (requested "
+            << Compute::backend_name(Compute::requested_backend()) << ", gpu_available="
+            << (Compute::gpu_available() ? "true" : "false") << ")\n";
+  std::cout << "devices: " << devices.size() << '\n';
+  for (const auto& device : devices) {
+    std::cout << "  - " << device.api << " " << device.name << " ["
+              << (device.is_gpu ? "GPU" : "CPU") << ", CUs=" << device.compute_units
+              << ", global_mem=" << device.global_memory_bytes << "]\n";
+  }
+  const std::string diag = Compute::diagnostic();
+  if (!diag.empty()) {
+    std::cout << "diagnostic: " << diag << '\n';
+  }
+  return 0;
+}
+
 Vec2 parse_point(const std::string& text, const std::string& option) {
   const std::size_t comma = text.find(',');
   if (comma == std::string::npos) {
@@ -148,6 +188,7 @@ int cmd_render(const std::vector<std::string>& args) {
   CameraState state;
   int width = 640;
   int height = 360;
+  ComputeBackend backend = ComputeBackend::Auto;
 
   for (std::size_t i = 3; i < args.size(); ++i) {
     const std::string option = args[i];
@@ -164,6 +205,8 @@ int cmd_render(const std::vector<std::string>& args) {
       width = parse_int(value, option);
     } else if (option == "--height") {
       height = parse_int(value, option);
+    } else if (option == "--backend") {
+      backend = parse_backend_option(value, option);
     } else {
       throw UsageError("unknown option for render: " + option);
     }
@@ -174,11 +217,11 @@ int cmd_render(const std::vector<std::string>& args) {
 
   const Camera camera(state);
   const Image source = panobeauty::load_image(input);
-  const Image view = PanoramaRenderer::render(source, camera, width, height);
+  const Image view = PanoramaRenderer::render(source, camera, width, height, backend);
   panobeauty::save_image(output, view);
 
   std::cout << "rendered " << view.width() << "x" << view.height() << " -> " << output.string()
-            << '\n';
+            << " [" << Compute::backend_label() << "]\n";
   return 0;
 }
 
@@ -191,6 +234,7 @@ int cmd_beauty(const std::vector<std::string>& args) {
 
   BeautyParams params;
   FaceGeometry geometry;
+  ComputeBackend backend = ComputeBackend::Auto;
 
   for (std::size_t i = 3; i < args.size(); ++i) {
     const std::string option = args[i];
@@ -213,18 +257,20 @@ int cmd_beauty(const std::vector<std::string>& args) {
       geometry.right_eye = parse_point(value, option);
     } else if (option == "--jaw") {
       geometry.jawline.push_back(parse_point(value, option));
+    } else if (option == "--backend") {
+      backend = parse_backend_option(value, option);
     } else {
       throw UsageError("unknown option for beauty: " + option);
     }
   }
 
-  const BeautyPipeline pipeline(params);  // validates parameter ranges
+  const BeautyPipeline pipeline(params, backend);  // validates parameter ranges
   Image image = panobeauty::load_image(input);
   pipeline.process(image, &geometry);
   panobeauty::save_image(output, image);
 
   std::cout << "beautified " << image.width() << "x" << image.height() << " -> "
-            << output.string() << '\n';
+            << output.string() << " [" << Compute::backend_label() << "]\n";
   return 0;
 }
 
@@ -255,6 +301,9 @@ int run(int argc, char** argv) {
   }
   if (command == "beauty") {
     return cmd_beauty(args);
+  }
+  if (command == "devices") {
+    return cmd_devices(args);
   }
   throw UsageError("unknown command: " + command);
 }

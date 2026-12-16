@@ -2,10 +2,15 @@
 #include <exception>
 #include <string>
 
+#include "panobeauty/accelerator/compute.h"
 #include "test_framework.hpp"
 
 int main(int argc, char** argv) {
   const std::string filter = argc > 1 ? argv[1] : std::string();
+
+  // Core unit tests assert exact CPU arithmetic. GPU parity is covered by the
+  // dedicated compute tests, which request ComputeBackend::Gpu explicitly.
+  panobeauty::Compute::set_backend(panobeauty::ComputeBackend::Cpu);
 
   std::size_t passed = 0;
   std::size_t failed = 0;

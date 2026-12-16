@@ -16,6 +16,7 @@
 #include <vector>
 
 #include "metrics.h"
+#include "panobeauty/accelerator/compute.h"
 #include "panobeauty/beauty/beauty_pipeline.h"
 #include "panobeauty/core/math.h"
 #include "panobeauty/image/image.h"
@@ -30,6 +31,8 @@ namespace {
 
 using panobeauty::BeautyParams;
 using panobeauty::BeautyPipeline;
+using panobeauty::Compute;
+using panobeauty::ComputeBackend;
 using panobeauty::Camera;
 using panobeauty::CameraState;
 using panobeauty::FaceGeometry;
@@ -50,6 +53,7 @@ struct Options {
   bool quick = false;
   bool check = false;
   std::filesystem::path output_dir = "benchmark-report";
+  ComputeBackend backend = ComputeBackend::Auto;
 };
 
 struct Metric {
@@ -293,6 +297,7 @@ std::pair<double, double> coverage_centroid(const Image& image, double dark_luma
 
 void benchmark_beauty_quality(std::vector<Metric>& metrics,
                               const std::filesystem::path& output_dir, bool save_previews) {
+  Compute::set_backend(ComputeBackend::Cpu);
   constexpr Rgba kSkin{205, 150, 125, 255};
   const std::string kCatQ = "美颜·画质";
 
@@ -612,8 +617,10 @@ void benchmark_beauty_quality(std::vector<Metric>& metrics,
 // Beauty performance suite
 // ---------------------------------------------------------------------------
 
-void benchmark_beauty_performance(std::vector<Metric>& metrics, bool quick) {
+void benchmark_beauty_performance(std::vector<Metric>& metrics, bool quick, ComputeBackend backend) {
   const std::string kCatP = "美颜·性能";
+  Compute::set_backend(backend);
+  const std::string backend_label = Compute::backend_label();
   const int bw = quick ? 320 : 1920;
   const int bh = quick ? 180 : 1080;
   const int iterations = quick ? 1 : 3;
@@ -638,14 +645,15 @@ void benchmark_beauty_performance(std::vector<Metric>& metrics, bool quick) {
 
   Metric& m_full = add_metric(
       metrics, "beauty." + label + "_frame_ms",
-      "美颜全流程 " + label + " 单帧耗时（CPU 单线程，含拷贝）", kCatP, full_ms, "ms", 2,
-      "对标国内外旗舰 GPU 美颜 SDK：1080p 60fps 预算 16.67 ms/帧（移动端 30fps 预算 33.3 ms）；本实现为 CPU 参考基线");
+      "美颜全流程 " + label + " 单帧耗时（" + backend_label + "，含拷贝）", kCatP, full_ms, "ms", 2,
+      "对标国内外旗舰 GPU 美颜 SDK：1080p 60fps 预算 16.67 ms/帧（移动端 30fps 预算 33.3 ms）；当前后端 " + backend_label);
   if (!quick) {
-    apply_gate(m_full, 1500.0, false, "<= 1500 ms（CPU 单线程基线门槛）");
+    apply_gate(m_full, 1500.0, false, "<= 1500 ms（基线门槛）");
   }
   Metric& m_mps = add_metric(metrics, "beauty." + label + "_throughput_mps",
-                             "美颜全流程 " + label + " 处理吞吐（CPU 单线程）", kCatP, full_mps,
-                             "MP/s", 2, "GPU 旗舰管线可达数百 MP/s；本实现为 CPU 单线程参考");
+                             "美颜全流程 " + label + " 处理吞吐（" + backend_label + "）", kCatP,
+                             full_mps, "MP/s", 2,
+                             "GPU 旗舰管线可达数百 MP/s；当前后端 " + backend_label);
   if (!quick) {
     apply_gate(m_mps, 1.3, true, ">= 1.30 MP/s");
   }
@@ -659,10 +667,11 @@ void benchmark_beauty_performance(std::vector<Metric>& metrics, bool quick) {
     light_pipeline.process(work);
   });
   Metric& m_light = add_metric(metrics, "beauty." + label + "_light_ms",
-                               "美颜轻量档（提亮+红润）" + label + " 单帧耗时", kCatP, light_ms,
-                               "ms", 2, "商业 SDK 轻量滤镜档：1080p 实时 60-120fps（GPU）");
+                               "美颜轻量档（提亮+红润）" + label + " 单帧耗时（" + backend_label + "）", kCatP,
+                               light_ms, "ms", 2,
+                               "商业 SDK 轻量滤镜档：1080p 实时 60-120fps（GPU）");
   if (!quick) {
-    apply_gate(m_light, 600.0, false, "<= 600 ms（CPU 单线程基线门槛）");
+    apply_gate(m_light, 600.0, false, "<= 600 ms（基线门槛）");
   }
 
   if (!quick) {
@@ -680,6 +689,7 @@ void benchmark_beauty_performance(std::vector<Metric>& metrics, bool quick) {
 
 void benchmark_panorama_quality(std::vector<Metric>& metrics,
                                 const std::filesystem::path& output_dir, bool save_previews) {
+  Compute::set_backend(ComputeBackend::Cpu);
   const std::string kCatQ = "全景·画质";
   const int ew = 2048;
   const int eh = 1024;
@@ -749,8 +759,11 @@ void benchmark_panorama_quality(std::vector<Metric>& metrics,
   }
 }
 
-void benchmark_panorama_performance(std::vector<Metric>& metrics, bool quick) {
+void benchmark_panorama_performance(std::vector<Metric>& metrics, bool quick,
+                                    ComputeBackend backend) {
   const std::string kCatP = "全景·性能";
+  Compute::set_backend(backend);
+  const std::string backend_label = Compute::backend_label();
   const int pw = quick ? 1024 : 4096;
   const int ph = pw / 2;
   const int vw = quick ? 480 : 1920;
@@ -767,14 +780,15 @@ void benchmark_panorama_performance(std::vector<Metric>& metrics, bool quick) {
   const std::string res = std::to_string(pw) + "x" + std::to_string(ph) + " -> " +
                           std::to_string(vw) + "x" + std::to_string(vh);
   Metric& m = add_metric(metrics, "panorama." + std::to_string(pw) + "_frame_ms",
-                         "全景 " + res + " 单帧耗时（CPU 单线程）", kCatP, ms, "ms", 2,
-                         "对标国内外旗舰 GPU 全景播放器：8K 等距柱状 -> 1080p 60fps 预算 16.67 ms/帧（120fps 预算 8.33 ms）；本实现为 CPU 参考基线");
+                         "全景 " + res + " 单帧耗时（" + backend_label + "）", kCatP, ms, "ms", 2,
+                         "对标国内外旗舰 GPU 全景播放器：8K 等距柱状 -> 1080p 60fps 预算 16.67 ms/帧（120fps 预算 8.33 ms）；当前后端 " + backend_label);
   if (!quick) {
-    apply_gate(m, 1200.0, false, "<= 1200 ms（CPU 单线程基线门槛）");
+    apply_gate(m, 1200.0, false, "<= 1200 ms（基线门槛）");
   }
   Metric& mt = add_metric(metrics, "panorama." + std::to_string(pw) + "_throughput_mps",
-                          "全景 " + res + " 输出吞吐（CPU 单线程）", kCatP, mps, "MP/s", 2,
-                          "GPU 旗舰全景管线：8K 输入 1080p60 输出，吞吐数百 MP/s；本实现为 CPU 单线程参考");
+                          "全景 " + res + " 输出吞吐（" + backend_label + "）", kCatP, mps,
+                          "MP/s", 2,
+                          "GPU 旗舰全景管线：8K 输入 1080p60 输出，吞吐数百 MP/s；当前后端 " + backend_label);
   if (!quick) {
     apply_gate(mt, 1.5, true, ">= 1.50 MP/s");
   }
@@ -788,9 +802,10 @@ void benchmark_panorama_performance(std::vector<Metric>& metrics, bool quick) {
       (void)view;
     });
     Metric& m8 = add_metric(metrics, "panorama.8192_frame_ms",
-                            "全景 8192x4096 -> 1920x1080 单帧耗时（CPU 单线程）", kCatP, ms8, "ms",
-                            2, "对标旗舰 GPU 全景播放器：8K -> 1080p 60fps 预算 16.67 ms/帧");
-    apply_gate(m8, 2000.0, false, "<= 2000 ms（CPU 单线程基线门槛）");
+                            "全景 8192x4096 -> 1920x1080 单帧耗时（" + backend_label + "）", kCatP,
+                            ms8, "ms", 2,
+                            "对标旗舰 GPU 全景播放器：8K -> 1080p 60fps 预算 16.67 ms/帧");
+    apply_gate(m8, 2000.0, false, "<= 2000 ms（基线门槛）");
     const double budget = 1000.0 / 60.0;
     Metric& gap = add_metric(metrics, "panorama.gpu_60fps_speedup_needed",
                              "4K->1080p 与 60fps 预算(16.67ms)差距倍数", kCatP, ms / budget, "x", 1,
@@ -963,6 +978,15 @@ void write_json(const std::filesystem::path& path, const Options& options,
 #endif
       << "\",\n";
   out << "  \"logical_cores\": " << std::thread::hardware_concurrency() << ",\n";
+  out << "  \"requested_backend\": \"" << json_escape(Compute::backend_name(options.backend))
+      << "\",\n";
+  out << "  \"active_backend\": \"" << json_escape(Compute::backend_name(Compute::active_backend()))
+      << "\",\n";
+  out << "  \"backend_label\": \"" << json_escape(Compute::backend_label()) << "\",\n";
+  out << "  \"gpu_available\": " << (Compute::gpu_available() ? "true" : "false") << ",\n";
+  out << "  \"active_device\": {\"api\": \"" << json_escape(Compute::active_device().api)
+      << "\", \"name\": \"" << json_escape(Compute::active_device().name)
+      << "\", \"is_gpu\": " << (Compute::active_device().is_gpu ? "true" : "false") << "},\n";
   out << "  \"summary\": {\"total\": " << summary.total << ", \"gated\": " << summary.gated
       << ", \"passed\": " << summary.passed << ", \"failed\": " << summary.failed
       << ", \"result\": \"" << (summary.failed == 0 ? "PASS" : "FAIL") << "\"},\n";
@@ -989,6 +1013,9 @@ void write_markdown(const std::filesystem::path& path, const Options& options,
   out << "- 模式：" << (options.quick ? "quick（冒烟）" : "full（完整）") << "\n";
   out << "- 平台：" << platform_label() << " / 逻辑核心数 "
       << std::thread::hardware_concurrency() << "\n";
+  out << "- 计算后端：" << Compute::backend_label() << "（请求 "
+      << Compute::backend_name(options.backend) << "，GPU 可用："
+      << (Compute::gpu_available() ? "是" : "否") << "）\n";
   out << "- 构建类型："
       <<
 #ifdef NDEBUG
@@ -999,8 +1026,8 @@ void write_markdown(const std::filesystem::path& path, const Options& options,
       << "\n";
   out << "- 验收门禁：通过 " << summary.passed << " / " << summary.gated << "，失败 "
       << summary.failed << "，结论 " << (summary.failed == 0 ? "PASS" : "FAIL") << "\n\n";
-  out << "> 性能列为本仓库 CPU 单线程参考实现的实测值；行业顶级指标为 GPU 商用管线公开规格/目标档位，"
-         "用于量化差距与指导后续 SIMD/多线程/着色器移植，不代表同硬件直接对比。\n\n";
+  out << "> 画质指标在确定性 CPU 路径上测量；性能列为当前计算后端（" << Compute::backend_label()
+      << "）实测值。运行时动态检测 OpenCL GPU，无 GPU 时回退多线程 CPU；行业顶级指标为 GPU 商用管线公开规格/目标档位。\n\n";
 
   std::string current_cat;
   for (const Metric& m : metrics) {
@@ -1048,7 +1075,8 @@ void write_html(const std::filesystem::path& path, const Options& options,
          "</style>\n</head>\n<body>\n";
   out << "<h1>panobeauty 应用效果与性能基准报告</h1>\n";
   out << "<div class=\"meta\">版本 " << html_escape(panobeauty::version_string()) << " · "
-      << (options.quick ? "quick" : "full") << " · " << platform_label() << " · 逻辑核心数 "
+      << (options.quick ? "quick" : "full") << " · " << platform_label()
+      << " · 计算后端 " << html_escape(Compute::backend_label()) << " · 逻辑核心数 "
       << std::thread::hardware_concurrency() << " · 构建 "
       <<
 #ifdef NDEBUG
@@ -1060,8 +1088,9 @@ void write_html(const std::filesystem::path& path, const Options& options,
   out << "<div class=\"banner " << (summary.failed == 0 ? "pass" : "fail") << "\">验收门禁：通过 "
       << summary.passed << " / " << summary.gated << "，失败 " << summary.failed << "，结论 "
       << (summary.failed == 0 ? "PASS" : "FAIL") << "</div>\n";
-  out << "<p class=\"meta\">性能列为 CPU 单线程参考实现实测；行业顶级指标为 GPU 商用管线的公开规格/目标档位，"
-         "用于量化差距与指导后续 SIMD、多线程与着色器移植。</p>\n";
+  out << "<p class=\"meta\">画质指标在确定性 CPU 路径上测量；性能列为当前计算后端（"
+      << html_escape(Compute::backend_label())
+      << "）实测值。运行时动态加载 OpenCL，有 GPU 用 GPU，无 GPU 自动回退原生多线程 CPU。</p>\n";
 
   std::string current_cat;
   bool table_open = false;
@@ -1113,8 +1142,24 @@ Options parse_options(int argc, char** argv) {
         throw std::invalid_argument("missing value for --output-dir");
       }
       options.output_dir = argv[++i];
+    } else if (arg == "--backend") {
+      if (i + 1 >= argc) {
+        throw std::invalid_argument("missing value for --backend");
+      }
+      const std::string value = argv[++i];
+      if (value == "auto") {
+        options.backend = ComputeBackend::Auto;
+      } else if (value == "cpu") {
+        options.backend = ComputeBackend::Cpu;
+      } else if (value == "gpu") {
+        options.backend = ComputeBackend::Gpu;
+      } else {
+        throw std::invalid_argument("invalid --backend value: " + value +
+                                    " (expected auto|cpu|gpu)");
+      }
     } else if (arg == "--help" || arg == "-h") {
-      std::cout << "panobeauty_bench [--quick] [--check] [--output-dir <dir>]\n";
+      std::cout << "panobeauty_bench [--quick] [--check] [--backend auto|cpu|gpu] "
+                   "[--output-dir <dir>]\n";
       std::exit(0);
     } else {
       throw std::invalid_argument("unknown argument: " + arg);
@@ -1133,18 +1178,22 @@ int main(int argc, char** argv) {
 
     std::vector<Metric> metrics;
     benchmark_beauty_quality(metrics, options.output_dir, save_previews);
-    benchmark_beauty_performance(metrics, options.quick);
+    benchmark_beauty_performance(metrics, options.quick, options.backend);
     benchmark_panorama_quality(metrics, options.output_dir, save_previews);
-    benchmark_panorama_performance(metrics, options.quick);
+    benchmark_panorama_performance(metrics, options.quick, options.backend);
     benchmark_interaction(metrics);
 
     const Summary summary = summarize(metrics);
+    // Quality suites forced CPU; leave the process-wide backend reflecting the
+    // requested production setting for report metadata.
+    Compute::set_backend(options.backend);
     write_json(options.output_dir / "benchmark.json", options, metrics, summary);
     write_markdown(options.output_dir / "benchmark.md", options, metrics, summary, save_previews);
     write_html(options.output_dir / "index.html", options, metrics, summary, save_previews);
 
     std::cout << "panobeauty " << panobeauty::version_string() << " benchmark ("
               << (options.quick ? "quick" : "full") << ", " << platform_label() << ", "
+              << Compute::backend_label() << ", "
               <<
 #ifdef NDEBUG
               "Release"

@@ -38,6 +38,7 @@ endif()
 
 include(GNUInstallDirs)
 include(CMakePackageConfigHelpers)
+find_package(Threads REQUIRED)
 
 # ---------------------------------------------------------------------------
 # Warning configuration helper (applied privately to every target)
@@ -80,14 +81,20 @@ add_library(panobeauty
   src/beauty/beauty_pipeline.cpp
   src/pano/camera.cpp
   src/pano/orbit_controller.cpp
-  src/pano/panorama_renderer.cpp)
+  src/pano/panorama_renderer.cpp
+  src/accelerator/compute.cpp
+  src/accelerator/opencl_runtime.cpp)
 
 add_library(panobeauty::panobeauty ALIAS panobeauty)
 
 target_compile_features(panobeauty PUBLIC cxx_std_17)
-target_include_directories(panobeauty PUBLIC
-  $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
-  $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>)
+target_include_directories(panobeauty
+  PUBLIC
+    $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+    $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>
+  PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/src)
+target_link_libraries(panobeauty PRIVATE Threads::Threads ${CMAKE_DL_LIBS})
 target_compile_definitions(panobeauty PUBLIC
   PANOBEAUTY_VERSION_MAJOR=${PROJECT_VERSION_MAJOR}
   PANOBEAUTY_VERSION_MINOR=${PROJECT_VERSION_MINOR}
@@ -147,7 +154,8 @@ if(PANOBEAUTY_BUILD_TESTS AND BUILD_TESTING)
     tests/test_image.cpp
     tests/test_beauty.cpp
     tests/test_pano.cpp
-    tests/test_orbit_controller.cpp)
+    tests/test_orbit_controller.cpp
+    tests/test_compute.cpp)
   target_link_libraries(panobeauty_tests PRIVATE panobeauty)
   panobeauty_apply_warnings(panobeauty_tests)
   add_test(NAME panobeauty_tests COMMAND panobeauty_tests)

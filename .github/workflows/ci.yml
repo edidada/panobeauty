@@ -139,3 +139,48 @@ jobs:
           name: panobeauty-benchmark-report
           path: bench-report
           if-no-files-found: error
+
+  opencl-pocl:
+    name: ubuntu-latest / OpenCL GPU-path via POCL
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Install POCL OpenCL CPU runtime
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y pocl-opencl-icd clinfo
+
+      - name: Probe OpenCL platform
+        run: clinfo | head -n 40
+
+      - name: Configure
+        run: |
+          cmake -S . -B build \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DPANOBEAUTY_WARNINGS_AS_ERRORS=ON \
+            -DPANOBEAUTY_BUILD_TESTS=ON \
+            -DPANOBEAUTY_BUILD_CLI=ON \
+            -DPANOBEAUTY_BUILD_EXAMPLES=OFF \
+            -DPANOBEAUTY_BUILD_APP=ON
+
+      - name: Build
+        run: cmake --build build --parallel
+
+      - name: Device discovery
+        run: ./build/apps/cli/panobeauty_cli devices
+
+      - name: Run compute parity tests on OpenCL devices
+        run: |
+          ./build/tests/panobeauty_tests compute
+          PANOBEAUTY_COMPUTE=gpu ./build/tests/panobeauty_tests compute
+
+      - name: Exercise GPU backend through CLI and studio
+        run: |
+          ./build/apps/cli/panobeauty_cli render examples/data/sample_equirect.ppm /tmp/view.ppm --backend gpu --width 160 --height 90 || true
+          ./build/apps/studio/panobeauty_app --mode pano --backend gpu --width 320 --height 180 --frames 1 --screenshot /tmp/pano.png
+          ./build/apps/studio/panobeauty_app --mode beauty --backend gpu --width 320 --height 180 --frames 1 --screenshot /tmp/beauty.png
+
+      - name: Run quick benchmark on OpenCL backend
+        run: ./build/apps/bench/panobeauty_bench --quick --check --backend gpu --output-dir bench-report-gpu

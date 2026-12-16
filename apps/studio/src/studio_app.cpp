@@ -132,6 +132,12 @@ void StudioApp::clear_pan_keys() { orbit_.clear_pan_keys(); }
 
 void StudioApp::set_camera(const Camera& camera) { orbit_.set_camera(camera); }
 
+void StudioApp::set_backend(ComputeBackend backend) {
+  backend_ = backend;
+  beauty_dirty_ = true;
+  refresh_status();
+}
+
 void StudioApp::update(double dt_seconds) {
   if (mode_ == StudioMode::Panorama && dt_seconds >= 0.0 && std::isfinite(dt_seconds)) {
     orbit_.update(dt_seconds);
@@ -148,12 +154,13 @@ void StudioApp::render() {
     frame_ = Image(width_, height_);
   }
   if (mode_ == StudioMode::Panorama) {
-    frame_ = PanoramaRenderer::render(panorama_source_, orbit_.camera(), width_, height_);
+    frame_ = PanoramaRenderer::render(panorama_source_, orbit_.camera(), width_, height_,
+                                      backend_);
   } else {
     if (beauty_dirty_ || beauty_processed_.width() != width_ ||
         beauty_processed_.height() != height_) {
       beauty_processed_ = portrait_source_;
-      const BeautyPipeline pipeline(beauty_params_);
+      const BeautyPipeline pipeline(beauty_params_, backend_);
       pipeline.process(beauty_processed_, &face_);
       beauty_dirty_ = false;
     }
@@ -192,6 +199,7 @@ void StudioApp::refresh_status() {
     oss << "Beauty | " << (compare_ ? "BEFORE (left) | AFTER (right)" : "AFTER (full frame)")
         << " | " << fps_ << " FPS";
   }
+  oss << " | " << Compute::backend_label();
   oss << " | [1] Panorama  [2] Beauty  [Space] Compare  [S] Save PNG";
   status_ = oss.str();
 }

@@ -8,6 +8,15 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Runtime compute backend selection (`panobeauty::Compute`, `ComputeBackend::{Auto,Cpu,Gpu}`):
+  OpenCL is loaded dynamically at runtime (OpenCL.dll / libOpenCL.so.1 / OpenCL.framework) with no
+  build-time dependency; `Auto` prefers an OpenCL GPU and falls back to a native multi-threaded CPU
+  path when no GPU is present, `Gpu` also accepts OpenCL CPU devices (POCL) for CI verification.
+  GPU kernels cover panorama reprojection and the full beauty pipeline (warp, skin mask, bilateral
+  smoothing fused with tone, sharpen). CPU stages run row-parallel via `parallel_for_rows`.
+- CLI `devices` command and `--backend auto|cpu|gpu` options for CLI, studio app and benchmark;
+  `PANOBEAUTY_COMPUTE` environment variable; compute backend metadata in benchmark reports.
+- OpenCL parity tests (`tests/test_compute.cpp`) and an Ubuntu POCL OpenCL CI job.
 - `panobeauty_app` studio application built on the core library: Win32/GDI window shell on Windows,
   AppKit (Objective-C++/ARC) shell on macOS, and a headless CLI shell on Linux; built-in synthetic
   panorama and portrait demo assets, drag/inertia/wheel/keyboard controls, panorama and beauty modes,
