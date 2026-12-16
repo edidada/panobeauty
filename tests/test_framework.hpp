@@ -107,7 +107,7 @@ void check_throws(Fn&& fn, const char* file, int line, const char* expr) {
                         static_cast<double>(eps), __FILE__, __LINE__, #a, #b)
 
 #define PB_CHECK_THROWS(expr, ExceptionType)                                                   \
-  ::pb_test::check_throws<ExceptionType>([&]() { expr; }, __FILE__, __LINE__, #expr)
+  ::pb_test::check_throws<ExceptionType>([&]() { static_cast<void>(expr); }, __FILE__, __LINE__, #expr)
 
 #define PB_CHECK_NO_THROW(expr)                                                                \
   do {                                                                                         \

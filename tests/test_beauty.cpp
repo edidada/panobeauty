@@ -134,7 +134,7 @@ PB_TEST(beauty, parameter_validation) {
 
   params = BeautyParams{};
   params.big_eyes = 0.25;
-  const BeautyPipeline pipeline(params);
+  BeautyPipeline pipeline(params);
   PB_CHECK(pipeline.params() == params);
   PB_CHECK(pipeline.params() != BeautyParams{});
 
@@ -379,7 +379,7 @@ PB_TEST(beauty, combined_pipeline_is_deterministic) {
 
   Image run_a = original;
   Image run_b = original;
-  const BeautyPipeline pipeline(params);
+  BeautyPipeline pipeline(params);
   pipeline.process(run_a, &geometry);
   pipeline.process(run_b, &geometry);
 
