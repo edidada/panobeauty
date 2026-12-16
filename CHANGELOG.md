@@ -6,6 +6,18 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- `panobeauty_app` studio application built on the core library: Win32/GDI window shell on Windows,
+  AppKit (Objective-C++/ARC) shell on macOS, and a headless CLI shell on Linux; built-in synthetic
+  panorama and portrait demo assets, drag/inertia/wheel/keyboard controls, panorama and beauty modes,
+  before/after split comparison, zero-dependency PNG screenshots.
+- `panobeauty_bench` benchmark application: 21 quality/performance/interaction gates covering beauty
+  and panorama, JSON/Markdown/HTML reports and preview images; `bench_quick` and `app_smoke` CTest
+  entries; `benchmark` CI job uploading the report artifact.
+- `PANOBEAUTY_BUILD_APP` CMake option (default ON at top level) and install/export of `panobeauty_app`.
+- `docs/APP.md` with application usage, benchmark methodology and latest measured results.
+
 ## [1.0.0] - 2026-12-16
 
 ### Added
