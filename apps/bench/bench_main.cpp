@@ -39,6 +39,7 @@ using panobeauty::PanoramaRenderer;
 using panobeauty::Rgba;
 using panobeauty::Vec2;
 using panobeauty::studio::DemoPortrait;
+using panobeauty::studio::make_demo_panorama;
 using panobeauty::studio::make_demo_portrait;
 using panobeauty::studio::save_png;
 namespace metrics = panobeauty::bench;
