@@ -155,10 +155,12 @@ PB_TEST(compute, enumeration_and_backend_contract) {
     PB_CHECK(auto_backend == ComputeBackend::Cpu);
   }
 
-  PB_CHECK(Compute::parse_backend("auto") == ComputeBackend::Auto);
-  PB_CHECK(Compute::parse_backend("CPU") == ComputeBackend::Cpu);
-  PB_CHECK(Compute::parse_backend("gpu") == ComputeBackend::Gpu);
-  PB_CHECK(Compute::backend_name(ComputeBackend::Gpu) == "gpu");
+  ComputeBackend parsed = ComputeBackend::Cpu;
+  PB_CHECK(Compute::parse_backend("auto", parsed) && parsed == ComputeBackend::Auto);
+  PB_CHECK(Compute::parse_backend("CPU", parsed) == false);
+  PB_CHECK(Compute::parse_backend("cpu", parsed) && parsed == ComputeBackend::Cpu);
+  PB_CHECK(Compute::parse_backend("gpu", parsed) && parsed == ComputeBackend::Gpu);
+  PB_CHECK(std::string(Compute::backend_name(ComputeBackend::Gpu)) == "gpu");
   restore_backend(previous);
 }
 

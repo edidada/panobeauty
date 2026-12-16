@@ -28,7 +28,14 @@ void apply_environment_once() {
     if (explicit_storage().load(std::memory_order_relaxed)) {
       return;
     }
+    #if defined(_MSC_VER)
+#  pragma warning(push)
+#  pragma warning(disable : 4996)
+#endif
     const char* env = std::getenv("PANOBEAUTY_COMPUTE");
+#if defined(_MSC_VER)
+#  pragma warning(pop)
+#endif
     if (env == nullptr) {
       return;
     }

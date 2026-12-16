@@ -126,7 +126,11 @@ Options parse_options(const std::vector<std::string>& args) {
       if (v != "auto" && v != "cpu" && v != "gpu") {
         throw UsageError("invalid --backend: '" + v + "' (expected auto, cpu or gpu)");
       }
-      options.backend = panobeauty::Compute::parse_backend(v);
+      panobeauty::ComputeBackend parsed = panobeauty::ComputeBackend::Auto;
+      if (!panobeauty::Compute::parse_backend(v, parsed)) {
+        throw UsageError("invalid --backend: '" + v + "' (expected auto, cpu or gpu)");
+      }
+      options.backend = parsed;
     } else {
       throw UsageError("unknown option: " + option);
     }
