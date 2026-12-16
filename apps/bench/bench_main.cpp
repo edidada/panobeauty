@@ -502,7 +502,8 @@ void benchmark_beauty_quality(std::vector<Metric>& metrics,
     BeautyPipeline(params).process(slim, &geometry);
     const auto c_after = coverage_centroid(slim, slim_dark_luma);
 
-    // Forward-map every source mark pixel through the documented displacement field.
+    // Forward-map every source mark pixel through the documented inverse
+    // displacement field: the destination q satisfies q + d(q) = source p.
     const double shift = 0.10 * 100.0;  // jaw_max_shift = 0.10 * IPD
     double exp_x = 0.0;
     double exp_y = 0.0;
@@ -516,16 +517,22 @@ void benchmark_beauty_quality(std::vector<Metric>& metrics,
         }
         const double px = static_cast<double>(x);
         const double py = static_cast<double>(y);
-        const double rx = px - 200.0;
-        const double ry = py - 175.0;
-        const double rlen = std::hypot(rx, ry);
-        const double jx = px - 100.0;
-        const double jy = py - 220.0;
-        const double q = std::max(0.0, 1.0 - (jx * jx + jy * jy) / (50.0 * 50.0));
-        const double influence = std::min(q * q, 1.0);
-        const double d = shift * influence;
-        exp_x += px - (rx / rlen) * d;
-        exp_y += py - (ry / rlen) * d;
+        double qx = px;
+        double qy = py;
+        for (int it = 0; it < 60; ++it) {
+          const double rx = qx - 200.0;
+          const double ry = qy - 175.0;
+          const double rlen = std::hypot(rx, ry);
+          const double jx = qx - 100.0;
+          const double jy = qy - 220.0;
+          const double q = std::max(0.0, 1.0 - (jx * jx + jy * jy) / (50.0 * 50.0));
+          const double influence = std::min(q * q, 1.0);
+          const double d = shift * influence;
+          qx = px - (rx / rlen) * d;
+          qy = py - (ry / rlen) * d;
+        }
+        exp_x += qx;
+        exp_y += qy;
         ++mark_pixels;
       }
     }
