@@ -169,16 +169,15 @@ jobs:
         run: cmake --build build --parallel
 
       - name: Device discovery
-        run: ./build/apps/cli/panobeauty_cli devices
+        run: ./build/panobeauty_cli devices
 
       - name: Run compute parity tests on OpenCL devices
         run: |
-          ./build/tests/panobeauty_tests compute
-          PANOBEAUTY_COMPUTE=gpu ./build/tests/panobeauty_tests compute
+          ./build/panobeauty_tests compute
+          PANOBEAUTY_COMPUTE=gpu ./build/panobeauty_tests compute
 
       - name: Exercise GPU backend through CLI and studio
         run: |
-          ./build/apps/cli/panobeauty_cli render examples/data/sample_equirect.ppm /tmp/view.ppm --backend gpu --width 160 --height 90 || true
           ./build/apps/studio/panobeauty_app --mode pano --backend gpu --width 320 --height 180 --frames 1 --screenshot /tmp/pano.png
           ./build/apps/studio/panobeauty_app --mode beauty --backend gpu --width 320 --height 180 --frames 1 --screenshot /tmp/beauty.png
 
