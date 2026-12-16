@@ -1,0 +1,57 @@
+name: Conan 2
+
+on:
+  push:
+    branches: [conan2]
+  pull_request:
+    branches: [conan2]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: conan2-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  conan-create:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: ubuntu-latest / static + tests + app
+            os: ubuntu-latest
+            options: -o "panobeauty/*:with_tests=True" -o "panobeauty/*:with_app=True"
+          - name: ubuntu-latest / shared
+            os: ubuntu-latest
+            options: -o "panobeauty/*:shared=True" -o "panobeauty/*:with_tests=True"
+          - name: macos-latest / static + tests + app
+            os: macos-latest
+            options: -o "panobeauty/*:with_tests=True" -o "panobeauty/*:with_app=True"
+          - name: windows-latest / static + tests + app
+            os: windows-latest
+            options: -o "panobeauty/*:with_tests=True" -o "panobeauty/*:with_app=True"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Install Conan 2
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install "conan>=2.0"
+
+      - name: Conan profile detect
+        run: conan profile detect --force
+
+      - name: Conan create (build + test + package + test_package)
+        shell: bash
+        run: |
+          conan create . -s build_type=Release ${{ matrix.options }} --build=missing

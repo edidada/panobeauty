@@ -84,6 +84,16 @@ Windows 下可以在 Visual Studio 里直接用 “Open Folder / 打开文件夹
 CMake 会自动读取 `CMakeLists.txt` 与 `CMakePresets.json`；macOS 下可使用
 `cmake -G Xcode -S . -B build-xcode` 生成 Xcode 工程。
 
+### Conan 2（本分支新增）
+
+```bash
+python -m pip install "conan>=2.0"
+conan profile detect --force
+conan create . -s build_type=Release -o "panobeauty/*:with_tests=True" -o "panobeauty/*:with_app=True"
+```
+
+选项与 `test_package` 说明见 [docs/BUILD_TOOLS.md](docs/BUILD_TOOLS.md)；专用 CI 为 `.github/workflows/conan2.yml`。其余分支：`xmake`、`vcpkg`。
+
 ### 作为安装包被其他项目消费
 
 ```bash
