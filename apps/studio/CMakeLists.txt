@@ -14,7 +14,7 @@ if(WIN32)
   panobeauty_apply_warnings(panobeauty_app)
 elseif(APPLE)
   add_executable(panobeauty_app platform/macos_main.mm)
-  target_link_libraries(panobeauty_app PRIVATE panobeauty_studio_core "-framework Cocoa" "-framework CoreGraphics")
+  target_link_libraries(panobeauty_app PRIVATE panobeauty_studio_core "-framework Cocoa" "-framework CoreGraphics" "-framework QuartzCore")
   target_compile_options(panobeauty_app PRIVATE -fobjc-arc -fobjc-weak)
   set_target_properties(panobeauty_app PROPERTIES
     OBJCXX_STANDARD 17
