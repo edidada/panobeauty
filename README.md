@@ -88,7 +88,7 @@ CMake 会自动读取 `CMakeLists.txt` 与 `CMakePresets.json`；macOS 下可使
 
 ```bash
 vcpkg install panobeauty --overlay-ports=/path/to/panobeauty/ports
-cmake -S examples/consumer -B consumer-build -G Ninja \
+cmake -S examples/consumer -B consumer-build \
   -DCMAKE_TOOLCHAIN_FILE="$VCPKG_ROOT/scripts/buildsystems/vcpkg.cmake"
 cmake --build consumer-build && ./consumer-build/panobeauty_consumer
 ```

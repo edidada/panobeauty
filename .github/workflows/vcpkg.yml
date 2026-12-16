@@ -53,8 +53,15 @@ jobs:
         shell: bash
         run: |
           set -e
-          cmake -S examples/consumer -B consumer-build -G Ninja \
-            -DCMAKE_BUILD_TYPE=Release \
-            -DCMAKE_TOOLCHAIN_FILE="$VCPKG_ROOT/scripts/buildsystems/vcpkg.cmake"
-          cmake --build consumer-build
-          ./consumer-build/panobeauty_consumer
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            cmake -S examples/consumer -B consumer-build \
+              -DCMAKE_TOOLCHAIN_FILE="$VCPKG_ROOT/scripts/buildsystems/vcpkg.cmake"
+            cmake --build consumer-build --config Release
+            ./consumer-build/Release/panobeauty_consumer.exe
+          else
+            cmake -S examples/consumer -B consumer-build \
+              -DCMAKE_BUILD_TYPE=Release \
+              -DCMAKE_TOOLCHAIN_FILE="$VCPKG_ROOT/scripts/buildsystems/vcpkg.cmake"
+            cmake --build consumer-build
+            ./consumer-build/panobeauty_consumer
+          fi
