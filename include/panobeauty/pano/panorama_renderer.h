@@ -1,6 +1,7 @@
 #pragma once
 
 #include "panobeauty/export.h"
+#include "panobeauty/image/image.h"
 #include "panobeauty/pano/camera.h"
 
 namespace panobeauty {
