@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>panobeauty 应用效果与性能基准报告</title>
+<style>
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif;background:#0d1117;color:#e6edf3;margin:0;padding:32px;line-height:1.55}
+h1{font-size:26px;margin:0 0 8px}h2{font-size:18px;margin:28px 0 10px;color:#79c0ff}
+.meta{color:#8b949e;font-size:14px;margin-bottom:18px}
+.banner{padding:12px 16px;border-radius:8px;font-weight:600;margin:16px 0 24px}
+.banner.pass{background:#12261e;color:#3fb950;border:1px solid #238636}
+.banner.fail{background:#2d1214;color:#ff7b72;border:1px solid #da3633}
+table{border-collapse:collapse;width:100%;margin:8px 0 22px;font-size:14px}
+th,td{border:1px solid #30363d;padding:8px 10px;text-align:left;vertical-align:top}
+th{background:#161b22;color:#c9d1d9}td.num{white-space:nowrap;font-variant-numeric:tabular-nums}
+.ok{color:#3fb950;font-weight:600}.bad{color:#f85149;font-weight:600}.info{color:#8b949e}
+.preview{display:flex;gap:14px;flex-wrap:wrap}.preview figure{margin:0;max-width:48%}
+.preview img{width:100%;border-radius:8px;border:1px solid #30363d;display:block}
+figcaption{color:#8b949e;font-size:13px;margin-top:6px}
+</style>
+</head>
+<body>
+<h1>panobeauty 应用效果与性能基准报告</h1>
+<div class="meta">版本 1.0.0 · full · linux · 逻辑核心数 4 · 构建 Release</div>
+<div class="banner pass">验收门禁：通过 21 / 21，失败 0，结论 PASS</div>
+<p class="meta">性能列为 CPU 单线程参考实现实测；行业顶级指标为 GPU 商用管线的公开规格/目标档位，用于量化差距与指导后续 SIMD、多线程与着色器移植。</p>
+<h2>美颜·画质</h2>
+<table><thead><tr><th>指标</th><th>实测</th><th>验收目标</th><th>行业顶级参考</th><th>结论</th></tr></thead><tbody>
+<tr><td>肤色磨皮降噪量</td><td class="num">10.88 dB</td><td>&gt;= 4.00 dB</td><td>旗舰商业美颜 SDK（美图/相芯/商汤/字节级）磨皮档位：显著压低肤色高频噪声，同时保留五官边缘</td><td class="ok">达标</td></tr>
+<tr><td>磨皮后五官轮廓对比度保留率</td><td class="num">95.1 %</td><td>&gt;= 60.0%</td><td>商业双边/导向滤波级磨皮：主要边缘对比度保留 &gt;= 60%</td><td class="ok">达标</td></tr>
+<tr><td>非肤色区域串色最大误差</td><td class="num">0 LSB</td><td>&lt;= 0 LSB</td><td>商业 SDK 均要求五官/背景不被肤色滤镜污染（0 串色）</td><td class="ok">达标</td></tr>
+<tr><td>美白/红润肤色映射量化误差</td><td class="num">0.40 LSB</td><td>&lt;= 0.50 LSB</td><td>商业级肤色提亮/红润：8-bit 量化误差 &lt;= 0.5 LSB</td><td class="ok">达标</td></tr>
+<tr><td>大眼几何放大误差</td><td class="num">1.11 %</td><td>&lt;= 3.00%</td><td>商业级大眼：几何放大误差 &lt;= 2-3%，ROI 外零变形</td><td class="ok">达标</td></tr>
+<tr><td>大眼 ROI 外像素改动数</td><td class="num">0 px</td><td>&lt;= 0 px</td><td>商业级大眼：作用半径之外像素保持不变（0 泄漏）</td><td class="ok">达标</td></tr>
+<tr><td>瘦脸轮廓位移误差</td><td class="num">0.47 %</td><td>&lt;= 5.00%</td><td>商业级瘦脸：轮廓位移误差 &lt;= 5%，ROI 外零变形</td><td class="ok">达标</td></tr>
+<tr><td>瘦脸远端区域改动误差</td><td class="num">0 LSB</td><td>&lt;= 0 LSB</td><td>商业级瘦脸：面部轮廓作用区之外保持不变（0 变形）</td><td class="ok">达标</td></tr>
+<tr><td>重复处理逐像素一致且 Alpha 不变</td><td class="num">1 bool</td><td>&gt;= 1</td><td>商业 SDK：确定性输出、Alpha 通道零改动</td><td class="ok">达标</td></tr>
+</tbody></table>
+<h2>美颜·性能</h2>
+<table><thead><tr><th>指标</th><th>实测</th><th>验收目标</th><th>行业顶级参考</th><th>结论</th></tr></thead><tbody>
+<tr><td>美颜全流程 1080p 单帧耗时（CPU 单线程，含拷贝）</td><td class="num">220.03 ms</td><td>&lt;= 1500 ms（CPU 单线程基线门槛）</td><td>对标国内外旗舰 GPU 美颜 SDK：1080p 60fps 预算 16.67 ms/帧（移动端 30fps 预算 33.3 ms）；本实现为 CPU 参考基线</td><td class="ok">达标</td></tr>
+<tr><td>美颜全流程 1080p 处理吞吐（CPU 单线程）</td><td class="num">9.42 MP/s</td><td>&gt;= 1.30 MP/s</td><td>GPU 旗舰管线可达数百 MP/s；本实现为 CPU 单线程参考</td><td class="ok">达标</td></tr>
+<tr><td>美颜轻量档（提亮+红润）1080p 单帧耗时</td><td class="num">24.61 ms</td><td>&lt;= 600 ms（CPU 单线程基线门槛）</td><td>商业 SDK 轻量滤镜档：1080p 实时 60-120fps（GPU）</td><td class="ok">达标</td></tr>
+<tr><td>与 1080p 60fps 预算(16.67ms)差距倍数</td><td class="num">13.2 x</td><td>仅记录</td><td>GPU 旗舰美颜：1080p &gt;= 60fps；差距由 SIMD/多线程/GPU 着色器移植收敛</td><td class="info">记录</td></tr>
+</tbody></table>
+<h2>全景·画质</h2>
+<table><thead><tr><th>指标</th><th>实测</th><th>验收目标</th><th>行业顶级参考</th><th>结论</th></tr></thead><tbody>
+<tr><td>全景重投影 PSNR（对比解析参考）</td><td class="num">62.60 dB</td><td>&gt;= 38.00 dB</td><td>顶级全景播放器/拼接软件（YouTube VR、Quest、Insta360 Studio 级）：重投影几何误差小于 1 像素，等价 PSNR &gt;= 38 dB</td><td class="ok">达标</td></tr>
+<tr><td>全景重投影 SSIM</td><td class="num">0.9998</td><td>&gt;= 0.9800</td><td>顶级全景渲染管线：结构相似度 &gt;= 0.98</td><td class="ok">达标</td></tr>
+<tr><td>±180° 经线接缝视角 PSNR</td><td class="num">62.37 dB</td><td>&gt;= 38.00 dB</td><td>顶级全景播放器：接缝处逐像素环绕混合无跳变，PSNR &gt;= 38 dB</td><td class="ok">达标</td></tr>
+<tr><td>天顶极区中心像素最大通道误差</td><td class="num">0.20 LSB</td><td>&lt;= 16.00 LSB</td><td>顶级全景播放器：极区无奇异点、无 NaN，中心方向采样误差 &lt;= 16 LSB</td><td class="ok">达标</td></tr>
+</tbody></table>
+<h2>全景·性能</h2>
+<table><thead><tr><th>指标</th><th>实测</th><th>验收目标</th><th>行业顶级参考</th><th>结论</th></tr></thead><tbody>
+<tr><td>全景 4096x2048 -&gt; 1920x1080 单帧耗时（CPU 单线程）</td><td class="num">176.79 ms</td><td>&lt;= 1200 ms（CPU 单线程基线门槛）</td><td>对标国内外旗舰 GPU 全景播放器：8K 等距柱状 -&gt; 1080p 60fps 预算 16.67 ms/帧（120fps 预算 8.33 ms）；本实现为 CPU 参考基线</td><td class="ok">达标</td></tr>
+<tr><td>全景 4096x2048 -&gt; 1920x1080 输出吞吐（CPU 单线程）</td><td class="num">11.73 MP/s</td><td>&gt;= 1.50 MP/s</td><td>GPU 旗舰全景管线：8K 输入 1080p60 输出，吞吐数百 MP/s；本实现为 CPU 单线程参考</td><td class="ok">达标</td></tr>
+<tr><td>全景 8192x4096 -&gt; 1920x1080 单帧耗时（CPU 单线程）</td><td class="num">180.96 ms</td><td>&lt;= 2000 ms（CPU 单线程基线门槛）</td><td>对标旗舰 GPU 全景播放器：8K -&gt; 1080p 60fps 预算 16.67 ms/帧</td><td class="ok">达标</td></tr>
+<tr><td>4K-&gt;1080p 与 60fps 预算(16.67ms)差距倍数</td><td class="num">10.6 x</td><td>仅记录</td><td>GPU 旗舰全景播放器：&gt;= 60fps；差距由 GPU 着色器/多线程移植收敛</td><td class="info">记录</td></tr>
+</tbody></table>
+<h2>交互</h2>
+<table><thead><tr><th>指标</th><th>实测</th><th>验收目标</th><th>行业顶级参考</th><th>结论</th></tr></thead><tbody>
+<tr><td>360° 整圈拖拽回中误差</td><td class="num">0.00000000 deg</td><td>&lt;= 0.000001 deg</td><td>商业全景播放器：整圈拖拽回中误差 &lt; 0.001°（角度环绕归一化无累积误差）</td><td class="ok">达标</td></tr>
+<tr><td>惯性滑动自然停止时间</td><td class="num">2.17 s</td><td>&lt;= 5.00 s</td><td>商业全景播放器：松手惯性平滑减速并在 1.5-3 s 内自然停稳</td><td class="ok">达标</td></tr>
+</tbody></table>
+<h2>预览图</h2>
+<div class="preview">
+<figure><img src="pano_demo.png" alt="应用全景演示"><figcaption>panobeauty 应用内置全景演示（yaw 140°, pitch 8°）</figcaption></figure>
+<figure><img src="pano_view.png" alt="全景解析参考视图"><figcaption>解析参考场重投影（yaw 37°, pitch 12°, roll 5°）</figcaption></figure>
+<figure><img src="pano_seam.png" alt="接缝视角"><figcaption>±180° 经线接缝视角（yaw 180°）</figcaption></figure>
+<figure><img src="beauty_before.png" alt="美颜前"><figcaption>美颜前</figcaption></figure>
+<figure><img src="beauty_after.png" alt="美颜后"><figcaption>美颜后（大眼/瘦脸/磨皮/美白/红润/锐化）</figcaption></figure>
+</div>
+</body>
+</html>
