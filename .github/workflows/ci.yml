@@ -41,6 +41,13 @@ jobs:
       - name: Build
         run: cmake --build build --config ${{ matrix.build_type }} --parallel
 
+      - name: Report compute devices (macOS Metal)
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          ./build/panobeauty_cli devices
+          ./build/panobeauty_tests compute
+
       - name: Test
         run: ctest --test-dir build -C ${{ matrix.build_type }} --output-on-failure --no-tests=error
 

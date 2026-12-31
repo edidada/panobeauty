@@ -55,7 +55,7 @@ RENDER OPTIONS
   --fov <deg>       Vertical field of view (default 75, clamped to [20, 120]).
   --width <px>      Output width (default 640).
   --height <px>     Output height (default 360).
-  --backend <auto|cpu|gpu>  Compute backend (default auto: GPU if present).
+  --backend <auto|cpu|gpu>  Compute backend (default auto: Metal/OpenCL GPU if present).
 
 BEAUTY OPTIONS (values in [0, 1])
   --smooth <v>      Edge-preserving skin smoothing.
@@ -67,7 +67,7 @@ BEAUTY OPTIONS (values in [0, 1])
   --left-eye x,y    Left eye landmark in pixels.
   --right-eye x,y   Right eye landmark in pixels.
   --jaw x,y         Jaw-line landmark in pixels (repeatable).
-  --backend <auto|cpu|gpu>  Compute backend (default auto: GPU if present).
+  --backend <auto|cpu|gpu>  Compute backend (default auto: Metal/OpenCL GPU if present).
 
 EXAMPLES
   panobeauty info photo.ppm

@@ -7,6 +7,9 @@
 #include <vector>
 
 #include "accelerator/opencl_runtime.h"
+#if defined(PANOBEAUTY_HAS_METAL)
+#include "accelerator/metal_runtime.h"
+#endif
 #include "core/parallel.h"
 
 namespace panobeauty {
@@ -64,15 +67,45 @@ ComputeBackend Compute::active_backend() {
   if (requested == ComputeBackend::Cpu) {
     return ComputeBackend::Cpu;
   }
+#if defined(PANOBEAUTY_HAS_METAL)
+  if (detail::metal_acquire()) {
+    return ComputeBackend::Gpu;
+  }
+#endif
   return detail::opencl_acquire_for_request(requested) ? ComputeBackend::Gpu : ComputeBackend::Cpu;
 }
 
-bool Compute::gpu_available() { return detail::opencl_acquire_for_request(ComputeBackend::Auto); }
+bool Compute::gpu_available() {
+#if defined(PANOBEAUTY_HAS_METAL)
+  if (detail::metal_acquire()) {
+    return true;
+  }
+#endif
+  return detail::opencl_acquire_for_request(ComputeBackend::Auto);
+}
 
-std::vector<ComputeDevice> Compute::enumerate_devices() { return detail::opencl_enumerate_devices(); }
+std::vector<ComputeDevice> Compute::enumerate_devices() {
+  std::vector<ComputeDevice> devices;
+#if defined(PANOBEAUTY_HAS_METAL)
+  if (detail::metal_acquire()) {
+    devices.push_back(detail::metal_selected_device());
+  }
+#endif
+  std::vector<ComputeDevice> opencl_devices = detail::opencl_enumerate_devices();
+  devices.insert(devices.end(), opencl_devices.begin(), opencl_devices.end());
+  return devices;
+}
 
 ComputeDevice Compute::active_device() {
   if (active_backend() == ComputeBackend::Gpu) {
+#if defined(PANOBEAUTY_HAS_METAL)
+    if (detail::metal_acquire()) {
+      const ComputeDevice metal_device = detail::metal_selected_device();
+      if (metal_device.is_metal) {
+        return metal_device;
+      }
+    }
+#endif
     return detail::opencl_selected_device();
   }
   ComputeDevice cpu;
@@ -89,6 +122,17 @@ ComputeDevice Compute::active_device() {
 
 std::string Compute::backend_label() {
   if (active_backend() == ComputeBackend::Gpu) {
+#if defined(PANOBEAUTY_HAS_METAL)
+    if (detail::metal_acquire()) {
+      const ComputeDevice metal_device = detail::metal_selected_device();
+      if (metal_device.is_metal) {
+        std::string label = "GPU (Metal: ";
+        label += metal_device.name.empty() ? std::string("unknown device") : metal_device.name;
+        label += ")";
+        return label;
+      }
+    }
+#endif
     const ComputeDevice device = detail::opencl_selected_device();
     std::string label = device.is_gpu ? "GPU (OpenCL: " : "OpenCL CPU (";
     label += device.name.empty() ? std::string("unknown device") : device.name;
@@ -98,7 +142,17 @@ std::string Compute::backend_label() {
   return "CPU (" + std::to_string(detail::hardware_threads()) + " threads)";
 }
 
-std::string Compute::diagnostic() { return detail::opencl_diagnostic(); }
+std::string Compute::diagnostic() {
+#if defined(PANOBEAUTY_HAS_METAL)
+  if (!detail::metal_acquire()) {
+    const std::string metal_error = detail::metal_diagnostic();
+    if (!metal_error.empty()) {
+      return metal_error;
+    }
+  }
+#endif
+  return detail::opencl_diagnostic();
+}
 
 const char* Compute::backend_name(ComputeBackend backend) noexcept {
   switch (backend) {
@@ -121,7 +175,7 @@ bool Compute::parse_backend(const std::string& text, ComputeBackend& out) noexce
     out = ComputeBackend::Cpu;
     return true;
   }
-  if (text == "gpu" || text == "opencl") {
+  if (text == "gpu" || text == "opencl" || text == "metal") {
     out = ComputeBackend::Gpu;
     return true;
   }

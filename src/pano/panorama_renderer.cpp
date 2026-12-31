@@ -6,6 +6,9 @@
 #include <utility>
 
 #include "accelerator/opencl_runtime.h"
+#if defined(PANOBEAUTY_HAS_METAL)
+#include "accelerator/metal_runtime.h"
+#endif
 #include "core/parallel.h"
 
 namespace panobeauty {
@@ -120,6 +123,12 @@ Image PanoramaRenderer::render(const Image& equirect, const Camera& camera, int 
   }
   if (active == ComputeBackend::Gpu) {
     Image output;
+#if defined(PANOBEAUTY_HAS_METAL)
+    if (detail::metal_render_panorama(equirect, camera, viewport_width, viewport_height,
+                                      output)) {
+      return output;
+    }
+#endif
     if (detail::opencl_render_panorama(equirect, camera, viewport_width, viewport_height,
                                        output)) {
       return output;

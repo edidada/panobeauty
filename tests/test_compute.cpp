@@ -134,7 +134,10 @@ PB_TEST(compute, enumeration_and_backend_contract) {
     PB_CHECK(!device.name.empty());
     PB_CHECK(!device.api.empty());
     if (device.is_gpu) {
-      PB_CHECK(device.is_opencl);
+      PB_CHECK(device.is_opencl || device.is_metal);
+    }
+    if (device.is_metal) {
+      PB_CHECK(device.api == "Metal");
     }
   }
   const std::string diag = Compute::diagnostic();
@@ -255,7 +258,7 @@ PB_TEST(compute, explicit_gpu_request_falls_back_or_reports_cpu_device) {
   const ComputeBackend active = Compute::active_backend();
   const ComputeDevice device = Compute::active_device();
   if (active == ComputeBackend::Gpu) {
-    PB_CHECK(device.is_opencl);
+    PB_CHECK(device.is_opencl || device.is_metal);
     PB_CHECK(!Compute::backend_label().empty());
   } else {
     PB_CHECK(active == ComputeBackend::Cpu);

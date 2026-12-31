@@ -8,6 +8,9 @@
 #include <vector>
 
 #include "accelerator/opencl_runtime.h"
+#if defined(PANOBEAUTY_HAS_METAL)
+#include "accelerator/metal_runtime.h"
+#endif
 #include "beauty/beauty_internal.h"
 #include "core/parallel.h"
 
@@ -439,6 +442,11 @@ void BeautyPipeline::process(Image& image, const FaceGeometry* geometry) const {
     active = Compute::active_backend();
   }
   if (active == ComputeBackend::Gpu) {
+#if defined(PANOBEAUTY_HAS_METAL)
+    if (detail::metal_beauty_process(image, params_, geometry)) {
+      return;
+    }
+#endif
     if (detail::opencl_beauty_process(image, params_, geometry)) {
       return;
     }

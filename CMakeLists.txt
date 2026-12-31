@@ -7,6 +7,11 @@ project(
   HOMEPAGE_URL "https://github.com/edidada/panobeauty"
   LANGUAGES CXX)
 
+if(APPLE)
+  # The Metal backend is implemented in Objective-C++ (.mm).
+  enable_language(OBJCXX)
+endif()
+
 # ---------------------------------------------------------------------------
 # Options
 # ---------------------------------------------------------------------------
@@ -45,6 +50,9 @@ find_package(Threads REQUIRED)
 # ---------------------------------------------------------------------------
 function(panobeauty_apply_warnings target)
   set_target_properties(${target} PROPERTIES CXX_EXTENSIONS OFF)
+  if(APPLE)
+    set_target_properties(${target} PROPERTIES OBJCXX_EXTENSIONS OFF)
+  endif()
   if(MSVC)
     target_compile_options(${target} PRIVATE /W4 /permissive- /utf-8 /Zc:__cplusplus)
     if(PANOBEAUTY_WARNINGS_AS_ERRORS)
@@ -85,6 +93,10 @@ add_library(panobeauty
   src/accelerator/compute.cpp
   src/accelerator/opencl_runtime.cpp)
 
+if(APPLE)
+  target_sources(panobeauty PRIVATE src/accelerator/metal_runtime.mm)
+endif()
+
 add_library(panobeauty::panobeauty ALIAS panobeauty)
 
 target_compile_features(panobeauty PUBLIC cxx_std_17)
@@ -95,6 +107,16 @@ target_include_directories(panobeauty
   PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/src)
 target_link_libraries(panobeauty PRIVATE Threads::Threads ${CMAKE_DL_LIBS})
+if(APPLE)
+  target_link_libraries(panobeauty PRIVATE "-framework Metal" "-framework Foundation")
+  target_compile_definitions(panobeauty PRIVATE PANOBEAUTY_HAS_METAL=1)
+  set_target_properties(panobeauty PROPERTIES
+    OBJCXX_STANDARD 17
+    OBJCXX_STANDARD_REQUIRED ON
+    OBJCXX_EXTENSIONS OFF)
+  target_compile_options(panobeauty PRIVATE
+    "$<$<COMPILE_LANGUAGE:OBJCXX>:-fobjc-arc>")
+endif()
 target_compile_definitions(panobeauty PUBLIC
   PANOBEAUTY_VERSION_MAJOR=${PROJECT_VERSION_MAJOR}
   PANOBEAUTY_VERSION_MINOR=${PROJECT_VERSION_MINOR}
@@ -136,9 +158,6 @@ endif()
 # Studio application + benchmark harness
 # ---------------------------------------------------------------------------
 if(PANOBEAUTY_BUILD_APP)
-  if(APPLE)
-    enable_language(OBJCXX)
-  endif()
   add_subdirectory(apps/studio)
   add_subdirectory(apps/bench)
 endif()

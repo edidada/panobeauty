@@ -10,19 +10,21 @@ namespace panobeauty {
 
 /// Selects the compute backend used by BeautyPipeline and PanoramaRenderer.
 ///
-///   * Auto : use the OpenCL GPU when a usable GPU device is present,
-///            otherwise fall back to the optimized multi-threaded CPU path.
+///   * Auto : use a GPU accelerator when present (Metal on macOS, OpenCL GPU
+///            on Windows/Linux), otherwise fall back to the optimized
+///            multi-threaded CPU path.
 ///   * Cpu  : force the deterministic CPU path (useful for bit-exact reference
 ///            comparisons and for machines without GPU drivers).
-///   * Gpu  : request the OpenCL path (GPU device preferred; OpenCL CPU
-///            devices such as POCL are accepted when explicitly requested).
-///            Falls back to CPU when no OpenCL runtime/device is usable.
+///   * Gpu  : request the GPU path (Metal on macOS, OpenCL GPU/CPU devices such
+///            as POCL when explicitly requested). Falls back to CPU when no GPU
+///            runtime/device is usable.
 enum class ComputeBackend { Auto = 0, Cpu = 1, Gpu = 2 };
 
 /// Describes a compute device discovered at runtime.
 struct ComputeDevice {
   bool is_gpu = false;
   bool is_opencl = false;
+  bool is_metal = false;
   std::string api;
   std::string platform;
   std::string name;
@@ -34,9 +36,10 @@ struct ComputeDevice {
 
 /// Runtime compute-device detection and selection.
 ///
-/// OpenCL is loaded dynamically at runtime (OpenCL.dll / libOpenCL.so.1 /
-/// OpenCL.framework); there is no link-time dependency and no GPU is required
-/// to build or run the library. All functions are thread-safe.
+/// OpenCL is loaded dynamically at runtime (OpenCL.dll / libOpenCL.so.1) and
+/// Metal is used directly on macOS through the system Metal framework; no GPU
+/// is required to build or run the library and there is no third-party runtime
+/// dependency. All functions are thread-safe.
 class PANOBEAUTY_API Compute {
  public:
   /// Sets the requested backend. Also honour PANOBEAUTY_COMPUTE=auto|cpu|gpu
