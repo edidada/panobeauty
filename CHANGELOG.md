@@ -17,6 +17,12 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 - CLI `devices` command and `--backend auto|cpu|gpu` options for CLI, studio app and benchmark;
   `PANOBEAUTY_COMPUTE` environment variable; compute backend metadata in benchmark reports.
 - OpenCL parity tests (`tests/test_compute.cpp`) and an Ubuntu POCL OpenCL CI job.
+- Metal GPU backend on macOS (Objective-C++/ARC, system `Metal.framework` / `Foundation.framework`,
+  no third-party dependency): MSL compute shaders cover panorama reprojection and the full beauty
+  pipeline (warp, skin mask, bilateral smoothing, tone, sharpen); `Auto`/`Gpu` prefer Metal on
+  Apple platforms and fall back to OpenCL then the multi-threaded CPU path. `ComputeDevice` gains
+  `is_metal`; `metal` / `opencl` are accepted as `gpu` aliases by `Compute::parse_backend`.
+  Metal parity is exercised by `tests/test_compute.cpp` on macOS CI runners.
 - `panobeauty_app` studio application built on the core library: Win32/GDI window shell on Windows,
   AppKit (Objective-C++/ARC) shell on macOS, and a headless CLI shell on Linux; built-in synthetic
   panorama and portrait demo assets, drag/inertia/wheel/keyboard controls, panorama and beauty modes,
